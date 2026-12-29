@@ -501,7 +501,35 @@ function AccountSheet({
               maxRows={MAX_CONTACTS}
               limitText={t("contact.limit", { max: MAX_CONTACTS })}
             />
-          ) : (
+          ) : null}
+          {companyId && savedContacts.length > 1 ? (
+            <Field id="acc-primary" label={t("contact.primary")} hint={t("contact.primaryHint")}>
+              <Select
+                id="acc-primary"
+                value={mainContact(savedContacts)?.id ?? ""}
+                onChange={async (e) => {
+                  const id = e.target.value;
+                  try {
+                    // One primary: set the chosen one, clear the rest.
+                    for (const c of savedContacts) {
+                      if (c.isPrimary !== (c.id === id)) await run(UPDATE_COMPANY_CONTACT, { id: c.id, isPrimary: c.id === id });
+                    }
+                    await refresh();
+                    toast.success(tc("saved"));
+                  } catch (err) {
+                    failInto(err, () => ({}));
+                  }
+                }}
+              >
+                {savedContacts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
+          {companyId ? null : (
             <p className="text-[13px] text-muted-foreground">{t("contact.saveFirst")}</p>
           )}
         </FormSection>

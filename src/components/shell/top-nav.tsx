@@ -23,6 +23,7 @@ import { TYRE_MODULES } from "@/components/masters/tyre-modules";
 import { VM_MODULES } from "@/components/masters/vm-modules";
 import { can, useMe } from "@/lib/permissions";
 import { TRACKING_PERMISSION } from "./route-permissions";
+import { LocaleSwitcher } from "@/components/locale-switcher";
 import { Sheet } from "@/components/ui/sheet";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
@@ -367,6 +368,10 @@ export function TopNav() {
             )}
           </ul>
         </nav>
+        {/* The toolbar has no room for the language switch on phones, so it lives here. */}
+        <div className="mt-4 border-t border-border/70 pt-4 sm:hidden">
+          <LocaleSwitcher />
+        </div>
       </Sheet>
     </>
   );

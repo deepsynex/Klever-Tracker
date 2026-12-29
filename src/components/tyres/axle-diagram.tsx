@@ -73,15 +73,24 @@ function axleYs(rows: AxleRow[], trailer: boolean): number[] {
   return ys;
 }
 
-/** Centre x of each tyre, left to right. */
+const STEP = TYRE_W + DUAL_GAP; // one tyre further out
+const INNER_OFFSET = OUTER_OFFSET - STEP; // centre line → innermost tyre of a twin (or wider) axle
+
+/** Centre x of each tyre, left to right: twin and wider axles grow outwards from the inner tyre. */
 function tyreXs(row: AxleRow): Array<{ p: AxlePosition; x: number }> {
-  const side = (list: AxlePosition[], sign: -1 | 1) =>
-    list.map((p) => {
-      if (p.placement === "single") return { p, x: CX + sign * SINGLE_OFFSET };
-      const outer = CX + sign * OUTER_OFFSET;
-      return { p, x: p.placement === "outer" ? outer : outer - sign * (TYRE_W + DUAL_GAP) };
-    });
-  return [...side(row.left, -1), ...side(row.right, 1)];
+  // `steps` = how many tyres out from the innermost one.
+  const at = (p: AxlePosition, sign: -1 | 1, steps: number) => ({
+    p,
+    x: CX + sign * (p.placement === "single" ? SINGLE_OFFSET : INNER_OFFSET + steps * STEP),
+  });
+  // Left runs outside-in, right inside-out (axleRows).
+  return [...row.left.map((p, j) => at(p, -1, row.left.length - 1 - j)), ...row.right.map((p, j) => at(p, 1, j))];
+}
+
+/** Extra room each side of the drawing for axles with more than two tyres a side. */
+function extraWidth(rows: AxleRow[]): number {
+  const most = Math.max(0, ...rows.map((r) => Math.max(r.left.length, r.right.length)));
+  return Math.max(0, most - 2) * STEP;
 }
 
 /** One tyre from above: shaded rubber with a chevron tread, highlighted when picked. */
@@ -235,9 +244,17 @@ export function AxleDiagram({
   const rows = useMemo(() => axleRows(config.positions), [config.positions]);
   const trailer = isTrailer(rows);
   const ys = axleYs(rows, trailer);
+  // Wider axles widen the drawing on both sides; the axle names move out with them.
+  const extra = extraWidth(rows);
+  const labelX = LABEL_X + extra;
   const firstY = ys[0] ?? 112;
   const lastY = ys.at(-1) ?? 112;
   const rearY = lastY + 62;
+  // A truck with its trailer: the truck ends behind its last own axle, then the coupling and the deck.
+  const firstTrailer = trailer ? -1 : rows.findIndex((r) => r.kind === "trailer");
+  const combo = firstTrailer > 0;
+  const truckRearY = combo ? ys[firstTrailer - 1]! + 62 : rearY;
+  const deckTop = truckRearY + 34;
   // The spare carrier hangs behind the rear bumper.
   const spareY = rearY + 58;
   const height = (spares.length ? spareY + 48 : rearY) + 46;
@@ -327,12 +344,12 @@ export function AxleDiagram({
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={() => setDrag(null)}
-      viewBox={`0 0 ${W} ${height}`}
-      className="mx-auto block w-full max-w-[480px]"
+      viewBox={`${-extra} 0 ${W + 2 * extra} ${height}`}
+      className="mx-auto block w-full"
+      // Left and right are the vehicle's own sides, so the drawing never flips for Arabic.
+      style={{ direction: "ltr", maxWidth: W + 2 * extra }}
       role="img"
       aria-label={t("diagramLabel", { layout: labels.axle(config) })}
-      // Left and right are the vehicle's own sides, so the drawing never flips for Arabic.
-      style={{ direction: "ltr" }}
     >
       <defs>
         <linearGradient id={ids.rubber} x1="0" x2="1">
@@ -426,14 +443,14 @@ export function AxleDiagram({
               x={CX + s * RAIL - 5}
               y={110}
               width={10}
-              height={rearY - 110}
+              height={truckRearY - 110}
               rx="3"
               fill={`url(#${ids.steel})`}
               stroke={STEEL.edge}
               strokeWidth="0.8"
             />
           ))}
-          {Array.from({ length: Math.floor((rearY - 150) / 58) + 1 }, (_, i) => 150 + i * 58).map((cy) => (
+          {Array.from({ length: Math.floor((truckRearY - 150) / 58) + 1 }, (_, i) => 150 + i * 58).map((cy) => (
             <rect
               key={cy}
               x={CX - RAIL}
@@ -484,10 +501,51 @@ export function AxleDiagram({
           />
           <rect x={CX + RAIL + 14} y={firstY + 76} width={26} height={6} rx="2" fill="#4b5563" />
           {/* Rear bumper */}
-          <rect x={CX - 72} y={rearY - 10} width={144} height={10} rx="4" fill="#374151" />
+          <rect x={CX - 72} y={truckRearY - 10} width={144} height={10} rx="4" fill="#374151" />
           {[-1, 1].map((s) => (
-            <rect key={s} x={CX + s * 64 - 6} y={rearY - 9} width={12} height={8} rx="2" fill="#ef4444" />
+            <rect key={s} x={CX + s * 64 - 6} y={truckRearY - 9} width={12} height={8} rx="2" fill="#ef4444" />
           ))}
+          {/* The trailer behind the truck: drawbar and coupling, then its deck down to the rear bar */}
+          {combo ? (
+            <>
+              <line
+                x1={CX}
+                y1={truckRearY - 6}
+                x2={CX}
+                y2={deckTop + 4}
+                stroke="#374151"
+                strokeWidth="6"
+                strokeLinecap="round"
+              />
+              <circle cx={CX} cy={truckRearY + 2} r="6" fill="#1f2937" stroke="#e5e7eb" strokeWidth="2" />
+              <rect
+                x={CX - 96}
+                y={deckTop}
+                width={192}
+                height={rearY - deckTop}
+                rx="8"
+                fill={`url(#${ids.deck})`}
+                stroke="#5c4630"
+                strokeWidth="1.5"
+                filter={`url(#${ids.shadow})`}
+              />
+              {Array.from({ length: Math.floor((rearY - deckTop - 14) / 22) }, (_, i) => deckTop + 14 + i * 22).map(
+                (py) => (
+                  <line
+                    key={py}
+                    x1={CX - 92}
+                    y1={py}
+                    x2={CX + 92}
+                    y2={py}
+                    stroke="#5c4630"
+                    strokeOpacity="0.35"
+                    strokeWidth="1"
+                  />
+                ),
+              )}
+              <rect x={CX - 96} y={rearY - 10} width={192} height={10} rx="3" fill="#374151" />
+            </>
+          ) : null}
           {/* Cab: nose, windscreen, roof with hatch and deflector, mirrors, steps */}
           {[-1, 1].map((s) => (
             <g key={s}>
@@ -675,10 +733,10 @@ export function AxleDiagram({
               );
             })}
             {/* Axle name on the right */}
-            <text x={LABEL_X} y={y - 3} fontSize="12" fontWeight="700" className="fill-foreground">
+            <text x={labelX} y={y - 3} fontSize="12" fontWeight="700" className="fill-foreground">
               {axleName(row)}
             </text>
-            <text x={LABEL_X} y={y + 13} fontSize="10.5" className="fill-muted-foreground">
+            <text x={labelX} y={y + 13} fontSize="10.5" className="fill-muted-foreground">
               {t("tyreCount", { n: tyres.length })}
             </text>
           </g>
@@ -709,10 +767,10 @@ export function AxleDiagram({
             stroke={STEEL.dark}
             strokeWidth="3"
           />
-          <text x={LABEL_X} y={spareY - 3} fontSize="12" fontWeight="700" className="fill-foreground">
+          <text x={labelX} y={spareY - 3} fontSize="12" fontWeight="700" className="fill-foreground">
             {t("kinds.spare")}
           </text>
-          <text x={LABEL_X} y={spareY + 13} fontSize="10.5" className="fill-muted-foreground">
+          <text x={labelX} y={spareY + 13} fontSize="10.5" className="fill-muted-foreground">
             {t("tyreCount", { n: spareSpots.length })}
           </text>
         </g>
@@ -796,7 +854,7 @@ export function AxleDiagram({
       {drag?.moved && !isEmpty(drag.code) ? (
         <g opacity={drag.outside ? 0.55 : 0.9} pointerEvents="none">
           <Tyre
-            x={Math.min(W - TYRE_W, Math.max(TYRE_W, drag.x))}
+            x={Math.min(W + extra - TYRE_W, Math.max(TYRE_W - extra, drag.x))}
             y={Math.min(height - TYRE_H / 2, Math.max(TYRE_H / 2, drag.y))}
             on={!drag.outside}
             ids={ids}

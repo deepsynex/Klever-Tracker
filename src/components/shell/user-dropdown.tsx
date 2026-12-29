@@ -45,13 +45,13 @@ export function UserDropdown({ name, email, initials, locale }: Props) {
         aria-controls={menuId}
         title={t("signedInAs", { email })}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-full py-1 ps-1 pe-2 hover:bg-surface-2"
+        className="flex items-center gap-2 rounded-full p-0.5 hover:bg-surface-2 sm:py-1 sm:ps-1 sm:pe-2"
       >
         <span className="grid size-9 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
           {initials || "?"}
         </span>
         <span className="hidden max-w-[16ch] truncate text-sm font-semibold sm:inline">{name}</span>
-        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+        <ChevronDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
       </button>
       {open ? (
         <div id={menuId} className="glass-panel absolute end-0 top-full z-30 mt-2 grid w-56 gap-0.5 rounded-xl p-1.5">

@@ -5,6 +5,8 @@ import {
   normalizePlate,
   validateAllocation,
   validateCalibration,
+  validateDevice,
+  validateNewSim,
   validateDistance,
   validateDocumentRow,
   validateDriverQuickAdd,
@@ -189,5 +191,56 @@ describe("groups, shifts, distance, share links, calibration", () => {
     );
     expect(errors).toEqual({ capacity: "positive", maxV: "greaterThanMin", "v-1": "duplicateVoltage", "l-1": "nonNegative" });
     expect(validateCalibration({ name: "Tank", capacity: "100", minV: "0.5", maxV: "4.5" }, [{ voltage: "1", litres: "0" }], []).points).toBe("minPoints");
+  });
+});
+
+describe("devices", () => {
+  const existing = [
+    { id: "1", imei: "356307042441013", vehicleId: "10" },
+    { id: "2", imei: "356307042441021", vehicleId: null },
+  ];
+
+  it("needs a new device's IMEI: 15 digits, not already registered", () => {
+    expect(validateDevice({ imei: "" }, existing)).toEqual({ imei: "required" });
+    expect(validateDevice({ imei: "12345" }, existing)).toEqual({ imei: "imei" });
+    expect(validateDevice({ imei: "35630704244101A" }, existing)).toEqual({ imei: "imei" });
+    expect(validateDevice({ imei: "356307 042441013" }, existing)).toEqual({ imei: "duplicateImei" });
+    expect(validateDevice({ imei: "356307042441039" }, existing)).toEqual({});
+  });
+
+  it("doesn't check the IMEI when editing (it can't change)", () => {
+    expect(validateDevice({ imei: "" }, existing, "2")).toEqual({});
+  });
+
+  it("allows one device per vehicle", () => {
+    expect(validateDevice({ imei: "356307042441039", vehicleId: "10" }, existing)).toEqual({ vehicleId: "vehicleHasDevice" });
+    expect(validateDevice({ vehicleId: "10" }, existing, "1")).toEqual({});
+    expect(validateDevice({ vehicleId: "10" }, existing, "2")).toEqual({ vehicleId: "vehicleHasDevice" });
+  });
+
+  it("needs a company when the form has one", () => {
+    expect(validateDevice({ companyId: "", imei: "356307042441039" }, existing)).toEqual({ companyId: "required" });
+    expect(validateDevice({ companyId: "7", imei: "356307042441039" }, existing)).toEqual({});
+  });
+
+  it("needs a vehicle for an installed device", () => {
+    expect(validateDevice({ status: "installed", vehicleId: "" }, existing, "2")).toEqual({ vehicleId: "installedNeedsVehicle" });
+    expect(validateDevice({ status: "in_stock", vehicleId: "" }, existing, "2")).toEqual({});
+  });
+});
+
+describe("new SIM in the device form", () => {
+  const sims = [{ iccid: "8997101234567890123" }];
+
+  it("needs an ICCID of 18 to 22 digits that isn't registered yet", () => {
+    expect(validateNewSim({ simNumber: "", iccid: "" }, sims)).toEqual({ iccid: "required" });
+    expect(validateNewSim({ simNumber: "", iccid: "12345" }, sims)).toEqual({ iccid: "iccid" });
+    expect(validateNewSim({ simNumber: "", iccid: "8997 1012 3456 7890 123" }, sims)).toEqual({ iccid: "duplicateIccid" });
+    expect(validateNewSim({ simNumber: "", iccid: "8997101234567890124" }, sims)).toEqual({});
+  });
+
+  it("checks the SIM number only when one is given", () => {
+    expect(validateNewSim({ simNumber: "abc", iccid: "8997101234567890124" }, sims)).toEqual({ simNumber: "phone" });
+    expect(validateNewSim({ simNumber: "+971 50 123 4567", iccid: "8997101234567890124" }, sims)).toEqual({});
   });
 });

@@ -13,6 +13,7 @@ import {
   wearCondition,
   wearPercent,
   wearRate,
+  sizeOriginalTread,
 } from "./metrics";
 
 describe("tread condition", () => {
@@ -130,5 +131,23 @@ describe("km and cost metrics", () => {
       expectedLifeKm: 160_000,
     });
     expect(m.currentCpk).toBeCloseTo(0.032);
+  });
+});
+
+describe("sizeOriginalTread", () => {
+  const products = [
+    { tyreSizeId: "12", originalTreadDepthMm: 17.5, status: "active" },
+    { tyreSizeId: "12", originalTreadDepthMm: 21.1, status: "active" },
+    { tyreSizeId: "12", originalTreadDepthMm: 24, status: "inactive" },
+    { tyreSizeId: "12", originalTreadDepthMm: null, status: "active" },
+    { tyreSizeId: "2", originalTreadDepthMm: 16, status: "active" },
+  ];
+  it("takes the deepest new tread among the size's active products", () => {
+    expect(sizeOriginalTread("12", products)).toBe(21.1);
+    expect(sizeOriginalTread("2", products)).toBe(16);
+  });
+  it("is null without a size, or when no product of the size has a depth", () => {
+    expect(sizeOriginalTread(null, products)).toBeNull();
+    expect(sizeOriginalTread("99", products)).toBeNull();
   });
 });

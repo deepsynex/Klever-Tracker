@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/select";
 import { formatInCompanyTz, useCompanyTimeZone } from "@/lib/company-time";
 import { positionProduct } from "@/lib/graphql/tyre-inspections";
 import { readReportVehicle, writeReportVehicle } from "@/lib/tyres/report-selection";
-import { tyreMetrics } from "@/lib/tyres/metrics";
+import { sizeOriginalTread, tyreMetrics } from "@/lib/tyres/metrics";
 import { sinceInspection, whereNow, type SinceInspection } from "@/lib/tyres/report-changes";
 import {
   useInspectionVehicle,
@@ -26,6 +26,7 @@ import {
   useAxleConfigurations,
   useCustomers,
   useCustomerVehicles,
+  useTyreMasters,
   useTyreRunningKm,
 } from "@/lib/tyres/use-tyres";
 import { useVmLookups } from "@/lib/vehicle-management/use-vm";
@@ -51,6 +52,20 @@ const CPK = new Intl.NumberFormat("en", { minimumFractionDigits: 3, maximumFract
  * expected life, current vs expected CPK, the latest inspection, tread profiles, photos and
  * recommendations. Print / Save as PDF with the browser (the app's chrome is hidden in print).
  */
+/**
+ * A tyre's new tread depth: its product's, else the deepest of its size's products in Tyre masters
+ * (an estimate, shown with "≈"), so worn % and expected life show even without a product.
+ */
+function originalOf(
+  p: Parameters<typeof positionProduct>[0] & { tyreSizeId: string | null },
+  products: Parameters<typeof sizeOriginalTread>[1],
+): { mm: number | null; estimated: boolean } {
+  const own = positionProduct(p).product?.originalTreadDepthMm ?? null;
+  if (own !== null) return { mm: own, estimated: false };
+  const bySize = sizeOriginalTread(p.tyreSizeId, products);
+  return { mm: bySize, estimated: bySize !== null };
+}
+
 export function TyreReportScreen() {
   const t = useTranslations("masters.tyres.report");
   const tc = useTranslations("masters.common");
@@ -63,6 +78,7 @@ export function TyreReportScreen() {
   const customers = useCustomers();
   const vehicles = useCustomerVehicles();
   const axles = useAxleConfigurations();
+  const masters = useTyreMasters();
   const vehicleId = useSyncExternalStore(subscribe, readReportVehicle, () => "");
 
   const vehicle = useInspectionVehicle(vehicleId || null);
@@ -99,6 +115,7 @@ export function TyreReportScreen() {
   // on it now (it follows a moved tyre; a tyre fitted since has none) and its metrics.
   const rows = useMemo(() => {
     if (!v) return [];
+    const products = (masters.data?.tyreProducts?.data ?? []).filter((x) => lookups.inScope(x.companyId));
     const odometer = latest?.odometerKm ?? v.odometerKm ?? null;
     return [...v.tyrePositions]
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -119,7 +136,7 @@ export function TyreReportScreen() {
             actualPressure: item?.actualPressurePsi ?? null,
             recommendedPressure:
               item?.recommendedPressurePsi ?? positionProduct(p).product?.recommendedPressurePsi ?? null,
-            originalTread: positionProduct(p).product?.originalTreadDepthMm ?? null,
+            originalTread: originalOf(p, products).mm,
             price: positionProduct(p).price,
             fitments: p.tyre ? (fitments.data ?? []).filter((f) => f.tyreId === p.tyre!.id) : [],
             currentOdometerKm: odometer,
@@ -129,9 +146,14 @@ export function TyreReportScreen() {
           },
           thresholds,
         );
-        return { p, item, m, since };
+        return { p, item, m, since, original: originalOf(p, products) };
       });
-  }, [v, latest, fitments.data, thresholds, removals, moves, kmNow]);
+  }, [v, latest, fitments.data, thresholds, removals, moves, kmNow, masters.data, lookups]);
+  /** Rows whose wear and expected life use the size's new tread (no product on the tyre). */
+  const anyEstimated = rows.some((r) => r.original.estimated && r.m.expectedLifeKm !== null);
+  const approx = (r: { original: { estimated: boolean } }) => (r.original.estimated ? "≈" : "");
+  const noPrice = (r: { p: Parameters<typeof positionProduct>[0] }) => positionProduct(r.p).price === null;
+  const anyNoPrice = rows.some(noPrice);
   const anyChange = rows.some((r) => r.since.kind !== "same");
   /** Where each inspected tyre is now (null: taken off since), for the recommendation cards. */
   const now =
@@ -263,7 +285,7 @@ export function TyreReportScreen() {
           <section className="grid gap-6 lg:grid-cols-2 print:grid-cols-2">
             <BarSection
               title={t("life.title")}
-              hint={t("life.hint")}
+              hint={anyEstimated ? `${t("life.hint")} ${t("life.estimated")}` : t("life.hint")}
               rows={rows.map((r) => ({
                 key: r.p.code,
                 label: r.p.code,
@@ -272,14 +294,14 @@ export function TyreReportScreen() {
                 text:
                   r.m.runningKm === null
                     ? t("noData")
-                    : `${KM.format(r.m.runningKm)} / ${r.m.expectedLifeKm === null ? "—" : KM.format(r.m.expectedLifeKm)} km`,
+                    : `${KM.format(r.m.runningKm)} / ${r.m.expectedLifeKm === null ? "—" : approx(r) + KM.format(r.m.expectedLifeKm)} km`,
               }))}
               max={maxLife}
               legend={[t("life.running"), t("life.expected")]}
             />
             <BarSection
               title={t("cpk.title")}
-              hint={t("cpk.hint")}
+              hint={anyNoPrice ? `${t("cpk.hint")} ${t("cpk.noPriceHint")}` : t("cpk.hint")}
               rows={rows.map((r) => ({
                 key: r.p.code,
                 label: r.p.code,
@@ -287,8 +309,10 @@ export function TyreReportScreen() {
                 target: r.m.expectedCpk,
                 text:
                   r.m.currentCpk === null
-                    ? t("noData")
-                    : `${CPK.format(r.m.currentCpk)} / ${r.m.expectedCpk === null ? "—" : CPK.format(r.m.expectedCpk)}`,
+                    ? noPrice(r)
+                      ? t("cpk.noPrice")
+                      : t("noData")
+                    : `${CPK.format(r.m.currentCpk)} / ${r.m.expectedCpk === null ? "—" : approx(r) + CPK.format(r.m.expectedCpk)}`,
               }))}
               max={maxCpk}
               legend={[t("cpk.current"), t("cpk.expected")]}
@@ -321,7 +345,7 @@ export function TyreReportScreen() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map(({ p, item, m, since }) => (
+                  {rows.map(({ p, item, m, since, original }) => (
                     <tr key={p.code} className="border-t border-border/50">
                       <td className="px-2 py-1.5 font-mono text-xs font-semibold" dir="ltr">
                         {p.code}
@@ -345,7 +369,9 @@ export function TyreReportScreen() {
                       <td className="px-2 py-1.5">
                         {m.avgTread === null ? "—" : t("mm", { n: Math.round(m.avgTread * 10) / 10 })}
                       </td>
-                      <td className="px-2 py-1.5">{m.wearPct === null ? "—" : `${Math.round(m.wearPct * 100)}%`}</td>
+                      <td className="px-2 py-1.5">
+                        {m.wearPct === null ? "—" : `${approx({ original })}${Math.round(m.wearPct * 100)}%`}
+                      </td>
                       {(["tread", "pressure", "wear"] as const).map((kind) => {
                         const value = item?.[`${kind}Condition` as const] ?? m[kind];
                         return (
@@ -446,7 +472,7 @@ export function TyreReportScreen() {
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 print:grid-cols-6">
                 {rows
                   .filter((r) => r.item)
-                  .map(({ p, item, since }) => (
+                  .map(({ p, item, since, original }) => (
                     <li key={p.code} className="rounded-xl border border-border/70 bg-surface p-2 break-inside-avoid">
                       <p className="font-mono text-xs font-semibold" dir="ltr">
                         {p.code}
@@ -458,7 +484,7 @@ export function TyreReportScreen() {
                         outer={item!.outerTreadMm}
                         center={item!.centerTreadMm}
                         inner={item!.innerTreadMm}
-                        original={positionProduct(p).product?.originalTreadDepthMm ?? null}
+                        original={original.mm}
                         labels={[t("profiles.outer"), t("profiles.center"), t("profiles.inner")]}
                       />
                     </li>

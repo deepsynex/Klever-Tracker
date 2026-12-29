@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AxlePosition } from "@/lib/graphql/tyres";
+import { buildPositions } from "./axle-builder";
 import { axleRows, axleSizeSlots, isTrailer, SPARE_AXLE, spareCodes } from "./axle-layout";
 
 const p = (
@@ -43,6 +44,23 @@ describe("axleRows", () => {
     // Left outer → inner, then right inner → outer.
     expect([...rows[1]!.left, ...rows[1]!.right].map((t) => t.code)).toEqual(["D1LO", "D1LI", "D1RI", "D1RO"]);
     expect(isTrailer(rows)).toBe(false);
+  });
+
+  it("keeps the middle tyres of a wide axle in order, left to right", () => {
+    const rows = axleRows(buildPositions([{ kind: "drive", tyres: 8 }]));
+    expect([...rows[0]!.left, ...rows[0]!.right].map((t) => t.code)).toEqual([
+      "D1LO",
+      "D1LM1",
+      "D1LM2",
+      "D1LI",
+      "D1RI",
+      "D1RM2",
+      "D1RM1",
+      "D1RO",
+    ]);
+    expect(axleSizeSlots(buildPositions([{ kind: "drive", tyres: 8 }]), 0)).toEqual([
+      { axleNo: 1, kind: "drive", kindNo: 1, tyres: 8 },
+    ]);
   });
 
   it("recognises a trailer (every axle T…)", () => {

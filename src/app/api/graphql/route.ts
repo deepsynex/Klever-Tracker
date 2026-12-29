@@ -3,7 +3,7 @@ import { isAllowedOrigin } from "@/lib/bff";
 import { env } from "@/lib/env";
 import { isUnauthenticatedBody } from "@/lib/graphql/errors";
 import { kleverFetch } from "@/lib/graphql/klever";
-import { SESSION_COOKIE, SIGNED_OUT_COOKIE, devAuthToken, USER_COOKIE } from "@/lib/session-config";
+import { SESSION_COOKIE, SIGNED_OUT_COOKIE, devAuthToken, endRejectedSession } from "@/lib/session-config";
 
 const MAX_BODY_BYTES = 200_000;
 
@@ -64,8 +64,7 @@ export async function POST(request: NextRequest) {
   // The backend writes the audit trail for every change (A3, live 19 Nov 2026).
 
   if (isUnauthenticatedBody(upstream.text)) {
-    response.cookies.delete(SESSION_COOKIE);
-    response.cookies.delete(USER_COOKIE);
+    endRejectedSession(response.cookies, Boolean(request.cookies.get(SESSION_COOKIE)?.value));
   }
   return response;
 }

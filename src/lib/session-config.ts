@@ -21,6 +21,26 @@ export function devAuthToken(signedOut: boolean): string | undefined {
   return process.env.DEV_AUTH_TOKEN || undefined;
 }
 
+/** The cookie half of a NextResponse (structural, so this file needs no next/server import). */
+type ResponseCookieWriter = {
+  delete(name: string): unknown;
+  set(name: string, value: string, options: { httpOnly: boolean; secure: boolean; sameSite: "lax"; path: string }): unknown;
+};
+
+/**
+ * The API answered "Unauthenticated." to a BFF route: drop the session cookies. When the rejected
+ * token was the DEV_AUTH_TOKEN fallback (no session cookie), also turn the fallback off as Log out
+ * does. Otherwise the proxy keeps treating the browser as signed in, sends /login straight back to
+ * the page, which fails again: an endless reload loop whenever DEV_AUTH_TOKEN is stale.
+ */
+export function endRejectedSession(cookies: ResponseCookieWriter, hadSessionCookie: boolean): void {
+  cookies.delete(SESSION_COOKIE);
+  cookies.delete(USER_COOKIE);
+  if (!hadSessionCookie && process.env.NODE_ENV !== "production") {
+    cookies.set(SIGNED_OUT_COOKIE, "1", { httpOnly: true, secure: false, sameSite: "lax", path: "/" });
+  }
+}
+
 // Google OAuth 2.0 PKCE & state cookies (temporary 10-minute lifetime during auth flow)
 export const GOOGLE_OAUTH_STATE_COOKIE = "kt_google_state";
 export const GOOGLE_OAUTH_VERIFIER_COOKIE = "kt_google_verifier";

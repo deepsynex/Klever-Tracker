@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { kleverRequest } from "@/lib/graphql/klever";
 import { parseHeatmapQuery } from "@/lib/heatmap/request";
 import { buildHeatmap } from "@/lib/heatmap/service";
-import { SESSION_COOKIE, SIGNED_OUT_COOKIE, devAuthToken, USER_COOKIE } from "@/lib/session-config";
+import { SESSION_COOKIE, SIGNED_OUT_COOKIE, devAuthToken, endRejectedSession } from "@/lib/session-config";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -39,8 +39,7 @@ export async function GET(request: NextRequest) {
 
   const response = NextResponse.json(outcome.body, { status: outcome.status, headers: NO_STORE });
   if (outcome.status === 401) {
-    response.cookies.delete(SESSION_COOKIE);
-    response.cookies.delete(USER_COOKIE);
+    endRejectedSession(response.cookies, Boolean(request.cookies.get(SESSION_COOKIE)?.value));
   }
   return response;
 }
