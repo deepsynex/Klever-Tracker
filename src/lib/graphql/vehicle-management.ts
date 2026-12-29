@@ -1193,3 +1193,146 @@ export type SharedLocationPublic = {
   maptilerApiKey?: string | null;
 };
 export type SharedLocationByTokenResult = { sharedLiveLocationByToken: SharedLocationPublic | null };
+
+// ---------------------------------------------------------------------------------------------
+// 12. Devices (GPS tracking units). Permission module "core". A device belongs to a company and
+// is installed in at most one vehicle; its IMEI is set when it's added and can't change after.
+// ---------------------------------------------------------------------------------------------
+
+/** in_stock | installed | faulty | retired */
+export const DEVICE_STATUSES = ["in_stock", "installed", "faulty", "retired"] as const;
+export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
+
+export type DeviceRecord = {
+  id: string;
+  companyId: string | null;
+  vehicleId: string | null;
+  imei: string;
+  model: string | null;
+  protocol: string | null;
+  shipmentBatch: string | null;
+  /** A date ("2027-05-31") or timestamp; dates have no zone. */
+  warrantyExpiresAt: string | null;
+  status: string;
+  /** UTC timestamp of the last transmission. */
+  lastSeenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const DEVICE_FIELDS = /* GraphQL */ `
+  id
+  companyId
+  vehicleId
+  imei
+  model
+  protocol
+  shipmentBatch
+  warrantyExpiresAt
+  status
+  lastSeenAt
+  createdAt
+  updatedAt
+`;
+
+/** A SIM card. SIMs link to a vehicle (not a device): the one in its installed tracker. Module "other". */
+export type SimRecord = {
+  id: string;
+  companyId: string | null;
+  vehicleId: string | null;
+  simNumber: string | null;
+  iccid: string;
+  status: string;
+};
+
+export const DEVICES_PAGE = /* GraphQL */ `
+  query DevicesPage($first: Int!) {
+    devices(first: $first) {
+      data {
+        ${DEVICE_FIELDS}
+      }
+    }
+    sims(first: $first) {
+      data {
+        id
+        companyId
+        vehicleId
+        simNumber
+        iccid
+        status
+      }
+    }
+  }
+`;
+/** `sims` comes back empty when the role can't read SIMs. */
+export type DevicesPageResult = { devices: { data: DeviceRecord[] }; sims: { data: SimRecord[] } };
+
+export const CREATE_DEVICE = /* GraphQL */ `
+  mutation CreateDevice(
+    $companyId: ID
+    $vehicleId: ID
+    $imei: String!
+    $model: String
+    $protocol: String
+    $shipmentBatch: String
+    $warrantyExpiresAt: String
+    $status: String
+  ) {
+    createDevice(
+      companyId: $companyId
+      vehicleId: $vehicleId
+      imei: $imei
+      model: $model
+      protocol: $protocol
+      shipmentBatch: $shipmentBatch
+      warrantyExpiresAt: $warrantyExpiresAt
+      status: $status
+    ) {
+      id
+    }
+  }
+`;
+
+export const UPDATE_DEVICE = /* GraphQL */ `
+  mutation UpdateDevice(
+    $id: ID!
+    $companyId: ID
+    $vehicleId: ID
+    $model: String
+    $protocol: String
+    $shipmentBatch: String
+    $warrantyExpiresAt: String
+    $status: String
+  ) {
+    updateDevice(
+      id: $id
+      companyId: $companyId
+      vehicleId: $vehicleId
+      model: $model
+      protocol: $protocol
+      shipmentBatch: $shipmentBatch
+      warrantyExpiresAt: $warrantyExpiresAt
+      status: $status
+    ) {
+      id
+    }
+  }
+`;
+
+
+export const CREATE_SIM = /* GraphQL */ `
+  mutation CreateSim($companyId: ID, $vehicleId: ID, $simNumber: String, $iccid: String!, $status: String) {
+    createSim(companyId: $companyId, vehicleId: $vehicleId, simNumber: $simNumber, iccid: $iccid, status: $status) {
+      id
+    }
+  }
+`;
+
+/** Links a SIM to a vehicle, or unlinks it (vehicleId null, sent only when it was linked). */
+export const UPDATE_SIM_VEHICLE = /* GraphQL */ `
+  mutation UpdateSimVehicle($id: ID!, $vehicleId: ID) {
+    updateSim(id: $id, vehicleId: $vehicleId) {
+      id
+    }
+  }
+`;

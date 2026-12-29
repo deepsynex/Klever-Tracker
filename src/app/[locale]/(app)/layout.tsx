@@ -16,14 +16,14 @@ export default function AppLayout({ children }: LayoutProps<"/[locale]">) {
     <div className="flex min-h-dvh flex-col">
       {/* Exactly 4rem tall including the border: the full-screen map pages size themselves as 100dvh - 4rem. */}
       <header className="sticky top-0 z-20 h-16 border-b border-border/70 bg-surface/80 backdrop-blur-xl print:hidden">
-        <div className="flex h-full items-center gap-3 px-4 sm:px-6 xl:gap-6">
+        <div className="flex h-full items-center gap-2 px-3 sm:gap-3 sm:px-6 xl:gap-6">
           <Link href="/dashboard" className="shrink-0 rounded-lg">
-            <Brand className="h-10 sm:h-11" />
+            <Brand className="h-9 sm:h-11" />
           </Link>
           <div className="flex min-w-0 flex-1 items-center xl:justify-center">
             <TopNav />
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             <span className="hidden sm:block">
               <LocaleSwitcher />
             </span>

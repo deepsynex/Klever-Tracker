@@ -1,7 +1,8 @@
 /**
  * Turns an axle configuration's tyre positions (API: code, axleNo, side, placement) into rows for
  * the top-down diagram: one row per axle, front first, tyres left to right as seen from above
- * (left outer, left inner | right inner, right outer). Pure, so it's unit tested.
+ * (left outer, left middle…, left inner | right inner, right middle…, right outer). Pure, so it's
+ * unit tested.
  */
 import type { AxlePosition } from "@/lib/graphql/tyres";
 
@@ -40,8 +41,10 @@ export function axleRows(positions: AxlePosition[]): AxleRow[] {
         axleNo,
         kind,
         kindNo: counts[kind],
-        left: side("left").sort((a, b) => ORDER[a.placement] - ORDER[b.placement]),
-        right: side("right").sort((a, b) => ORDER[b.placement] - ORDER[a.placement]),
+        // Same placement (the middle tyres of a wide axle are "inner" too): the saved order, which
+        // runs outside-in on the left and inside-out on the right.
+        left: side("left").sort((a, b) => ORDER[a.placement] - ORDER[b.placement] || a.sortOrder - b.sortOrder),
+        right: side("right").sort((a, b) => ORDER[b.placement] - ORDER[a.placement] || a.sortOrder - b.sortOrder),
       };
     });
 }

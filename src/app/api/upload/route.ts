@@ -3,7 +3,7 @@ import { isAllowedOrigin } from "@/lib/bff";
 import { env } from "@/lib/env";
 import { isUnauthenticatedBody } from "@/lib/graphql/errors";
 import { kleverUpload } from "@/lib/graphql/klever";
-import { SESSION_COOKIE, SIGNED_OUT_COOKIE, devAuthToken, USER_COOKIE } from "@/lib/session-config";
+import { SESSION_COOKIE, SIGNED_OUT_COOKIE, devAuthToken, endRejectedSession } from "@/lib/session-config";
 import { isUploadPurpose, uploadProblem } from "@/lib/uploads";
 
 function errorResponse(status: number, message: string, category: string) {
@@ -55,8 +55,7 @@ export async function POST(request: NextRequest) {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
   if (isUnauthenticatedBody(upstream.text)) {
-    response.cookies.delete(SESSION_COOKIE);
-    response.cookies.delete(USER_COOKIE);
+    endRejectedSession(response.cookies, Boolean(request.cookies.get(SESSION_COOKIE)?.value));
   }
   return response;
 }

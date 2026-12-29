@@ -103,10 +103,12 @@ export function NotificationBell() {
         ) : null}
       </button>
 
+      {/* Phones: full width under the header (the bell sits mid-bar, so a panel hung off it runs off
+          the screen). From sm: hung off the bell. */}
       {open ? (
         <div
           id={panelId}
-          className="absolute end-0 top-full z-30 mt-2 flex w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border/70 bg-surface shadow-xl"
+          className="fixed inset-x-3 top-[4.5rem] z-30 flex max-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-2xl border border-border/70 bg-surface shadow-xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:max-h-none sm:w-[380px]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
             <h2 className="text-sm font-semibold">{alertsMode ? t("alertsTitle") : t("title")}</h2>
@@ -136,7 +138,7 @@ export function NotificationBell() {
             </div>
           </div>
 
-          <div className="max-h-[420px] overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto sm:max-h-[420px]">
             {pending ? (
               <div className="grid gap-2 p-4" aria-busy="true">
                 {[0, 1, 2].map((i) => (

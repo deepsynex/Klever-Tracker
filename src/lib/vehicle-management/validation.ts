@@ -312,3 +312,45 @@ export function validateCalibration(
   return errors;
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Devices
+// ---------------------------------------------------------------------------------------------
+
+/** An IMEI: exactly 15 digits (spaces typed between groups are ignored). */
+export function normalizeImei(value: string): string {
+  return value.replace(/\s+/g, "");
+}
+
+type DeviceRow = { id: string; imei: string; vehicleId: string | null };
+
+/**
+ * A device form. It belongs to a company (when the form has the field); `imei` is only checked
+ * when adding (it can't change after). A vehicle carries
+ * one device at a time, and "installed" needs the vehicle it's installed in.
+ */
+export function validateDevice(values: Record<string, string>, existing: DeviceRow[], selfId?: string): Errors {
+  const errors: Errors = {};
+  if ("companyId" in values && !values.companyId) errors.companyId = "required";
+  if (!selfId) {
+    const imei = normalizeImei(values.imei ?? "");
+    if (!imei) errors.imei = "required";
+    else if (!/^\d{15}$/.test(imei)) errors.imei = "imei";
+    else if (existing.some((d) => normalizeImei(d.imei) === imei)) errors.imei = "duplicateImei";
+  }
+  const vehicleId = values.vehicleId ?? "";
+  if (vehicleId && existing.some((d) => d.id !== selfId && d.vehicleId === vehicleId)) errors.vehicleId = "vehicleHasDevice";
+  if (values.status === "installed" && !vehicleId) errors.vehicleId = "installedNeedsVehicle";
+  return errors;
+}
+
+/** A new SIM typed into the device form: ICCID 18–22 digits and not registered yet; the number is a phone number. */
+export function validateNewSim(values: { simNumber: string; iccid: string }, existing: Array<{ iccid: string }>): Errors {
+  const errors: Errors = {};
+  const iccid = values.iccid.replace(/\s+/g, "");
+  if (!iccid) errors.iccid = "required";
+  else if (!/^\d{18,22}$/.test(iccid)) errors.iccid = "iccid";
+  else if (existing.some((s) => s.iccid.replace(/\s+/g, "") === iccid)) errors.iccid = "duplicateIccid";
+  if (!isBlank(values.simNumber) && !isValidPhone(values.simNumber)) errors.simNumber = "phone";
+  return errors;
+}

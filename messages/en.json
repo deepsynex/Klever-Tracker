@@ -90,10 +90,17 @@
     "axleCodeFormat": "Use lower-case letters, digits and underscores, like 6x4 or 2x_trailer.",
     "sparesRange": "Choose 0 to 4 spare tyres.",
     "axlesRequired": "Add at least one axle.",
-    "axlesMax": "A layout can have up to 6 axles.",
-    "axleMix": "A trailer has only trailer axles. Make every axle a trailer axle, or none.",
+    "axlesMax": "A layout can have up to 12 axles.",
+    "trailerLast": "Put the trailer axles last, behind the truck's steer and drive axles.",
     "steerFirst": "Put the steer axles first, before the drive axles.",
-    "driveRequired": "A truck needs at least one drive axle."
+    "driveRequired": "A truck needs at least one drive axle.",
+    "axleTyresEven": "Each axle needs an even number of tyres, at least 2, so both sides match.",
+    "imei": "Enter the device's 15-digit IMEI.",
+    "duplicateImei": "A device with this IMEI is already registered.",
+    "vehicleHasDevice": "This vehicle already has a device. Remove it from that device first.",
+    "installedNeedsVehicle": "Choose the vehicle this device is installed in, or change its status.",
+    "iccid": "Enter the SIM's ICCID: 18 to 22 digits, printed on the SIM card.",
+    "duplicateIccid": "A SIM with this ICCID is already registered. Choose it from the list instead."
   },
   "errors": {
     "invalid_credentials": "The email or password is incorrect.",
@@ -528,6 +535,7 @@
         "formDescription": "Fields marked * are required.",
         "formTabs": "Vehicle sections",
         "saveFirst": "Save the vehicle first.",
+        "saveFirstNote": "Save the vehicle details first. The other tabs open once the vehicle is saved.",
         "createdNext": "Vehicle added. You can now add its documents, sensors and fuel tanks.",
         "loading": "Loading…",
         "addType": "Add vehicle type",
@@ -535,6 +543,7 @@
         "fuelNote": "Tanks, volumes, calibration and minimum refill are on the Fuel tanks tab.",
         "tabs": {
           "details": "Details",
+          "device": "Device & SIM",
           "documents": "Documents",
           "sensors": "Sensors",
           "tanks": "Fuel tanks"
@@ -662,6 +671,39 @@
           "odometer": "Tracker reads {km} km",
           "useThis": "Use this",
           "engineHours": "Engine hours (tracker): {hours}"
+        },
+        "device": {
+          "title": "Tracking device",
+          "description": "The GPS tracker fitted in this vehicle. Choose one from the company's stock, or register a new one by its IMEI.",
+          "device": "Device",
+          "noDevice": "No device",
+          "registerNew": "+ Register a new device…",
+          "current": "in this vehicle",
+          "swapNote": "Saving takes device {imei} out of this vehicle and puts it back in stock.",
+          "removeNote": "Saving takes device {imei} out of this vehicle and puts it back in stock, and frees its SIM.",
+          "simDescription": "The SIM card in the tracker.",
+          "imei": "IMEI",
+          "imeiHint": "The 15-digit number on the device's label.",
+          "imeiLocked": "The IMEI can't be changed. Delete the device and add it again if it's wrong.",
+          "model": "Model",
+          "protocol": "Protocol",
+          "shipmentBatch": "Shipment batch",
+          "warrantyExpiresAt": "Warranty expires",
+          "lastSeen": "Last seen",
+          "neverSeen": "Never",
+          "sim": "SIM card",
+          "noSim": "No SIM",
+          "addSim": "+ Add a new SIM…",
+          "simNumber": "SIM number",
+          "iccid": "ICCID",
+          "iccidHint": "18 to 22 digits, printed on the SIM card.",
+          "simSaveFailed": "The device was saved, but its SIM couldn't be updated.",
+          "statuses": {
+            "in_stock": "In stock",
+            "installed": "Installed",
+            "faulty": "Faulty",
+            "retired": "Retired"
+          }
         }
       },
       "allocations": {
@@ -1253,7 +1295,9 @@
           "add": "Add contact",
           "empty": "No contacts yet.",
           "saveFirst": "Save the account first, then add its contacts here.",
-          "limit": "Up to {max} contacts per account."
+          "limit": "Up to {max} contacts per account.",
+          "primary": "Primary contact",
+          "primaryHint": "The contact shown in the accounts list."
         },
         "statuses": {
           "active": "Active",
@@ -2071,13 +2115,16 @@
           "title": "Running km vs expected life",
           "hint": "Bar: km the tyre has run. Mark: km it's expected to last down to 2 mm.",
           "running": "Running km",
-          "expected": "Expected life"
+          "expected": "Expected life",
+          "estimated": "≈ Estimated: the tyre has no product, so its new tread depth is taken from the deepest product of its size in Tyre masters. Set the product on the axle configuration for exact figures."
         },
         "cpk": {
           "title": "Cost per km: current vs expected",
           "hint": "Bar: purchase price ÷ km so far. Mark: price ÷ expected life.",
           "current": "Current CPK",
-          "expected": "Expected CPK"
+          "expected": "Expected CPK",
+          "noPrice": "No price entered",
+          "noPriceHint": "Cost per km needs each tyre's purchase price: enter it in the Tyre positions table of the vehicle's axle configuration (Customer vehicles → axle layout)."
         },
         "latest": {
           "title": "Latest inspection",
@@ -2148,8 +2195,7 @@
         "axleN": "Axle {n}",
         "addAxle": "Add axle",
         "removeAxle": "Remove axle {n}",
-        "single": "Single tyres",
-        "dual": "Twin tyres",
+        "tyresUnit": "tyres",
         "kinds": {
           "steer": "Steer",
           "drive": "Drive",
@@ -2172,6 +2218,7 @@
           "axles": "Axles, front to back",
           "kind": "Axle {n} type",
           "tyres": "Axle {n} tyres",
+          "tyresHint": "Tyres on the axle, both sides together: 2 (one a side), 4 (twin), 6, 8 …",
           "name": "Name",
           "nameHint": "As people should see it, like 8x4 (4 axles, twin steer).",
           "code": "Code",

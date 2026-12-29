@@ -193,3 +193,19 @@ export function tyreMetrics(
     expectedCpk: expectedCpk(input.price, life),
   };
 }
+
+/**
+ * A tyre's new tread depth when it has no product: the deepest new tread among the active products
+ * of its size (Tyre masters). Null when the size has none with a depth. Taking the deepest keeps a
+ * barely worn tyre from reading deeper than "new".
+ */
+export function sizeOriginalTread(
+  tyreSizeId: string | null | undefined,
+  products: Array<{ tyreSizeId: string; originalTreadDepthMm: number | null; status: string }>,
+): number | null {
+  if (!tyreSizeId) return null;
+  const depths = products
+    .filter((p) => p.tyreSizeId === tyreSizeId && p.status === "active" && valid(p.originalTreadDepthMm))
+    .map((p) => p.originalTreadDepthMm as number);
+  return depths.length ? Math.max(...depths) : null;
+}

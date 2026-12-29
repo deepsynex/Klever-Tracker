@@ -235,11 +235,13 @@ function AxleConfigurationForm({
     config
       ? axlesFromPositions(config.positions)
       : [
-          { kind: "steer", dual: false },
-          { kind: "drive", dual: true },
+          { kind: "steer", tyres: 2 },
+          { kind: "drive", tyres: 4 },
         ],
   );
   const [axles, setAxles] = useState(savedAxles);
+  /** What's typed in an axle's tyre box while it isn't 2 or 4 yet, by axle index. */
+  const [tyreDrafts, setTyreDrafts] = useState<Record<number, string>>({});
   // The code follows the axles ("6x4") until it's typed by hand.
   const [codeTouched, setCodeTouched] = useState(Boolean(config));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -325,16 +327,35 @@ function AxleConfigurationForm({
                         </option>
                       ))}
                     </Select>
-                    <Select
-                      aria-label={t("f.tyres", { n: i + 1 })}
-
-                      value={a.dual ? "2" : "1"}
-                      disabled={locked}
-                      onChange={(e) => setAxle(i, { dual: e.target.value === "2" })}
-                    >
-                      <option value="1">{t("single")}</option>
-                      <option value="2">{t("dual")}</option>
-                    </Select>
+                    {/* Tyres on the axle, both sides together: 2, 4 (twin), 6 … no upper limit. */}
+                    <label className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={2}
+                        step={2}
+                        aria-label={t("f.tyres", { n: i + 1 })}
+                        title={t("f.tyresHint")}
+                        className="w-20"
+                        value={tyreDrafts[i] ?? String(a.tyres)}
+                        disabled={locked}
+                        onChange={(e) => {
+                          const text = e.target.value;
+                          setTyreDrafts((d) => ({ ...d, [i]: text }));
+                          // Any whole number counts; an odd one is pointed out on Save.
+                          if (/^\d+$/.test(text) && Number(text) > 0) setAxle(i, { tyres: Number(text) });
+                        }}
+                        // An empty or unreadable box goes back to the axle's number.
+                        onBlur={() =>
+                          setTyreDrafts((d) => {
+                            const next = { ...d };
+                            delete next[i];
+                            return next;
+                          })
+                        }
+                      />
+                      <span className="text-sm text-muted-foreground">{t("tyresUnit")}</span>
+                    </label>
                     <Button
                       type="button"
                       variant="ghost"
@@ -342,7 +363,10 @@ function AxleConfigurationForm({
 
                       aria-label={t("removeAxle", { n: i + 1 })}
                       disabled={locked || axles.length <= 1}
-                      onClick={() => setAxles((list) => list.filter((_, j) => j !== i))}
+                      onClick={() => {
+                        setAxles((list) => list.filter((_, j) => j !== i));
+                        setTyreDrafts({});
+                      }}
                     >
                       <Trash2 />
                     </Button>
@@ -359,7 +383,7 @@ function AxleConfigurationForm({
                 onClick={() =>
                   setAxles((list) => [
                     ...list,
-                    { kind: list.length && list.every((x) => x.kind === "trailer") ? "trailer" : "drive", dual: true },
+                    { kind: list.length && list.every((x) => x.kind === "trailer") ? "trailer" : "drive", tyres: 4 },
                   ])
                 }
               >

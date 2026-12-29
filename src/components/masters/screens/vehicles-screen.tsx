@@ -36,6 +36,8 @@ import { useAxleConfigurations } from "@/lib/tyres/use-tyres";
 import { VehiclesHeaderBanner } from "@/components/masters/vehicles-header-banner";
 import { DriverSelect } from "@/components/masters/driver-select";
 import { FormSection } from "@/components/masters/page-header";
+import { VehicleDeviceTab } from "@/components/masters/vehicle-device-tab";
+import { useIsSuperAdmin } from "@/lib/map-settings";
 import { DayCheckboxes, SelectWithAdd } from "@/components/masters/pickers";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -634,7 +636,7 @@ export function VehiclesScreen() {
                         {dev ? (
                           <div className="inline-flex items-center gap-1.5">
                             <Cpu className="size-3.5 text-muted-foreground shrink-0" />
-                            <span>{dev.model || "QA Simulator"}</span>
+                            {dev.model ? <span>{dev.model}</span> : <span className="text-muted-foreground">—</span>}
                           </div>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -806,7 +808,7 @@ export function VehiclesScreen() {
   );
 }
 
-type Tab = "details" | "documents" | "sensors" | "tanks";
+type Tab = "details" | "device" | "documents" | "sensors" | "tanks";
 
 function VehicleSheet({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: () => void }) {
   const t = useTranslations("masters.vm.vehicles");
@@ -818,6 +820,7 @@ function VehicleSheet({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: 
   // What's saved right now, so an update only sends null to clear a value that was set.
   const savedRef = useRef<Record<string, unknown> | null>(vehicle ? vehicleFormToVariables(vehicleToForm(vehicle)) : null);
   const [tab, setTab] = useState<Tab>("details");
+  const { isSuperAdmin } = useIsSuperAdmin();
   const [form, setForm] = useState<VehicleFormValues>(() => (vehicle ? vehicleToForm(vehicle) : emptyVehicleForm()));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
@@ -872,7 +875,8 @@ function VehicleSheet({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: 
     </div>
   );
 
-  const tabs: Tab[] = ["details", "documents", "sensors", "tanks"];
+  // Device & SIM: platform admins only, like the Devices screen.
+  const tabs: Tab[] = isSuperAdmin ? ["details", "device", "documents", "sensors", "tanks"] : ["details", "documents", "sensors", "tanks"];
 
   return (
     <Sheet
@@ -917,6 +921,8 @@ function VehicleSheet({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: 
           </button>
         ))}
       </div>
+      {/* The other tabs attach records to the vehicle, so they open once it's saved: say so, not just in a tooltip. */}
+      {!vehicleId ? <p className="-mt-2 mb-4 text-xs text-muted-foreground">{t("saveFirstNote")}</p> : null}
 
       {tab === "details" ? (
         <form
@@ -1066,6 +1072,8 @@ function VehicleSheet({ vehicle, onClose }: { vehicle: Vehicle | null; onClose: 
           </FormSection>
           <button type="submit" hidden />
         </form>
+      ) : tab === "device" ? (
+        vehicleId ? <VehicleDeviceTab vehicleId={vehicleId} /> : null
       ) : vehicleId ? (
         <VehicleChildren key={tab} vehicleId={vehicleId} tab={tab} />
       ) : null}
@@ -1133,7 +1141,7 @@ function timeZones(current: string): string[] {
   return current && !all.includes(current) ? [current, ...all] : all;
 }
 
-function VehicleChildren({ vehicleId, tab }: { vehicleId: string; tab: Exclude<Tab, "details"> }) {
+function VehicleChildren({ vehicleId, tab }: { vehicleId: string; tab: Exclude<Tab, "details" | "device"> }) {
   const t = useTranslations("masters.vm.vehicles");
   const lookups = useVmLookups();
   const children = useVmQuery<VehicleChildrenResult>("vehicleChildren", VEHICLE_CHILDREN);
