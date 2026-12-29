@@ -44,6 +44,35 @@ export function validateCustomerVehicle(values: Record<string, string>, otherPla
     errors.plateNo = "duplicatePlate";
   }
   if (notNonNegative(values.dailyAvgRunningKm ?? "")) errors.dailyAvgRunningKm = "nonNegative";
+  // The workbook's Add Vehicle form: odometer 0 or more, a model year, the driver's contact number.
+  if (notNonNegative(values.odometerKm ?? "")) errors.odometerKm = "nonNegative";
+  if (!isBlank(values.year)) {
+    const year = numberOrNull(values.year);
+    if (year === null || !Number.isInteger(year) || year < 1950 || year > new Date().getFullYear() + 1) {
+      errors.year = "year";
+    }
+  }
+  if (!isBlank(values.contactMobile) && !isValidPhone(values.contactMobile)) errors.contactMobile = "phone";
+  return errors;
+}
+
+/**
+ * Each tyre's serial number (by position code), as on the workbook's Add New Test Data form: blank,
+ * or not used by another tyre of the vehicle (case and spaces ignored). `otherSerials` are the serials
+ * of tyres elsewhere (other vehicles, the store) that the API knows of. Keys are `serial-<code>`.
+ */
+export function validateSerials(values: Record<string, string>, otherSerials: string[] = []): Errors {
+  const errors: Errors = {};
+  const norm = (s: string) => s.replace(/\s+/g, "").toUpperCase();
+  const taken = new Set(otherSerials.map(norm));
+  const seen = new Map<string, string>();
+  for (const [code, v] of Object.entries(values)) {
+    if (isBlank(v)) continue;
+    const key = norm(v);
+    if (key.length > 40) errors[`serial-${code}`] = "tooLong";
+    else if (taken.has(key) || seen.has(key)) errors[`serial-${code}`] = "duplicateSerial";
+    else seen.set(key, code);
+  }
   return errors;
 }
 

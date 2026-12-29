@@ -100,7 +100,8 @@
     "vehicleHasDevice": "This vehicle already has a device. Remove it from that device first.",
     "installedNeedsVehicle": "Choose the vehicle this device is installed in, or change its status.",
     "iccid": "Enter the SIM's ICCID: 18 to 22 digits, printed on the SIM card.",
-    "duplicateIccid": "A SIM with this ICCID is already registered. Choose it from the list instead."
+    "duplicateIccid": "A SIM with this ICCID is already registered. Choose it from the list instead.",
+    "duplicateSerial": "Another tyre already has this serial number."
   },
   "errors": {
     "invalid_credentials": "The email or password is incorrect.",
@@ -1695,7 +1696,8 @@
         "customerVehicles": "Customer vehicles",
         "inspections": "Inspections",
         "report": "Tyre report",
-        "tyreMasters": "Tyre masters"
+        "tyreMasters": "Tyre masters",
+        "home": "Tyres home"
       },
       "axles": {
         "4x2": "4x2 (2 axles, rear drive)",
@@ -1776,7 +1778,15 @@
           "photo": "Vehicle photo",
           "spares": "Spare tyres",
           "sparesHint": "How many spares the vehicle carries (SP1, SP2, …).",
-          "spareCount": "{n, plural, =0 {No spare} one {# spare} other {# spares}}"
+          "spareCount": "{n, plural, =0 {No spare} one {# spare} other {# spares}}",
+          "make": "Make",
+          "model": "Model",
+          "year": "Year",
+          "odometer": "Odometer (km)",
+          "odometerHint": "The reading now; tyres fitted are counted from it.",
+          "driverName": "Driver name",
+          "driverNameSoon": "Available once the backend stores it.",
+          "driverContact": "Driver contact number"
         },
         "showAxles": "Show the axles and tyres",
         "sizes": {
@@ -1801,7 +1811,9 @@
           },
           "noProduct": "No product",
           "sizeFirst": "Choose a size first",
-          "copyAxle": "Same as the first tyre on this axle"
+          "copyAxle": "Same as the first tyre on this axle",
+          "serial": "Serial number",
+          "serialsSoon": "Serial numbers can be entered once the backend stores them."
         },
         "axleConfigs": "Axle configurations",
         "saveInspect": "Save & inspect",
@@ -2104,7 +2116,10 @@
           "inspected": "Last inspection",
           "inspector": "Inspector",
           "tyres": "Tyres fitted",
-          "fittedOf": "{n} of {total}"
+          "fittedOf": "{n} of {total}",
+          "make": "Make / model",
+          "year": "Year",
+          "driverContact": "Driver contact"
         },
         "summary": {
           "tread": "Tread",
@@ -2173,6 +2188,30 @@
           "readingThen": "Reading at the inspection: {treads} mm",
           "cardTakenOff": "Taken off since",
           "nowOn": "Now on {code}"
+        },
+        "pickCustomer": "Customer",
+        "allCustomers": "All customers",
+        "customerBox": {
+          "title": "Customer details",
+          "address": "Address",
+          "emirate": "Emirate",
+          "country": "Country",
+          "contact": "Contact person",
+          "phone": "Phone",
+          "email": "Email"
+        },
+        "history": {
+          "title": "Inspection history",
+          "hint": "Every reading of this vehicle, newest first.",
+          "none": "No inspections yet.",
+          "date": "Inspection date",
+          "position": "Position",
+          "serial": "Serial",
+          "tread": "Tread",
+          "pressure": "Pressure",
+          "wear": "Wear",
+          "tyreCondition": "Tyre condition",
+          "remarks": "Remarks"
         }
       },
       "axleConfigs": {
@@ -2224,6 +2263,41 @@
           "code": "Code",
           "codeHint": "Short and unique, like 8x4. Filled in from the axles until you type one.",
           "spares": "Spare tyres"
+        }
+      },
+      "home": {
+        "title": "Fleet inspection",
+        "description": "Tyre data entry and reports for customer vehicles: fit tyres, inspect them, rotate them and see the report.",
+        "pickTitle": "Customer and vehicle",
+        "customer": "Customer",
+        "allCustomers": "All customers",
+        "search": "Find a vehicle",
+        "searchPlaceholder": "Plate number",
+        "vehicle": "Vehicle",
+        "loading": "Loading…",
+        "noVehicles": "No customer vehicles yet. Add one under Customer vehicles.",
+        "noMatch": "No vehicle matches this customer and search.",
+        "pickHint": "Pick a vehicle to open each action with it, or open an action to choose there.",
+        "picked": "Selected: {plate} · {customer}",
+        "noPermission": "Your role can't do this.",
+        "noAxles": "This vehicle has no axle configuration yet. Set it under Customer vehicles first.",
+        "actions": {
+          "fit": {
+            "title": "Add new test data",
+            "description": "Fit tyres on the vehicle: size, product, price, km run and serial. Then Save & inspect records their pressure and photo."
+          },
+          "inspect": {
+            "title": "Add tyre inspection",
+            "description": "Pressure, tread on the three grooves, tyre condition, photo, remarks and recommendations."
+          },
+          "rotate": {
+            "title": "Add tyre rotation",
+            "description": "Move or swap tyres between positions on the axle drawing, or take one off. Each tyre keeps its km."
+          },
+          "report": {
+            "title": "Report",
+            "description": "Latest inspection, running km vs expected life, cost per km, conditions, history and photos."
+          }
         }
       }
     }

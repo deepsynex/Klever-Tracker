@@ -52,6 +52,10 @@ export function useAxleApi() {
     positionProducts: mutations.has("setVehicleTyrePositionProducts") && positionFields.has("tyreProductId"),
     /** The log of tyres moved or swapped with the plan (the report follows each reading to its tyre). */
     planMoves: (probe.data?.q?.fields ?? []).some((f) => f.name === "tyrePlanMoves"),
+    /** Each tyre's serial number can be entered with the vehicle (workbook parity, request TW2). */
+    serials: mutations.has("setVehicleTyrePositionSerials"),
+    /** The driver's name on a customer vehicle (workbook parity, request TW3). */
+    driverName: (probe.data?.v?.fields ?? []).some((f) => f.name === "driverName"),
   };
 }
 

@@ -33,6 +33,7 @@ import {
   validateHeader,
   validateReading,
   type Reading,
+  withNewTyreTread,
 } from "@/lib/tyres/inspection";
 import {
   averageTread,
@@ -646,7 +647,16 @@ function NewInspection({ initialVehicleId = "", onDone }: { initialVehicleId?: s
                       type="button"
                       role="radio"
                       aria-checked={reading.tyreCondition === c}
-                      onClick={() => setReading(active!, { tyreCondition: c })}
+                      onClick={() =>
+                        // "New": blank grooves start at the product's new tread (as the workbook's forms do).
+                        setReading(
+                          active!,
+                          withNewTyreTread(
+                            { ...reading, tyreCondition: c },
+                            activePos ? (positionProduct(activePos).product?.originalTreadDepthMm ?? null) : null,
+                          ),
+                        )
+                      }
                       className={cn(
                         "min-h-10 rounded-xl border px-3 text-sm font-medium",
                         reading.tyreCondition === c

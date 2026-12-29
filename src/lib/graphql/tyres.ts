@@ -64,6 +64,12 @@ export type CustomerVehicle = {
   spareTyreCount: number;
   /** Tyre size per axle (T5); axle 0 is the spare. */
   axleTyreSizes: Array<{ axleNo: number; tyreSizeId: string | null }>;
+  /** Make, model and year, the odometer and the driver's contact number (the workbook's Vehicle Master). */
+  brand?: string | null;
+  model?: string | null;
+  year?: number | null;
+  odometerKm?: number | null;
+  contactMobile?: string | null;
 };
 
 export type TyreNamed = { id: string; companyId: string; name: string };
@@ -135,7 +141,8 @@ export const DELETE_CUSTOMER = /* GraphQL */ `
 // ---------------------------------------------------------------------------------------------
 
 const CUSTOMER_VEHICLE_FIELDS = `id companyId customerId plateNo vehicleName vehicleTypeId axleConfigurationId application createdAt updatedAt
-  dailyAvgRunningKm photoPath status spareTyreCount axleTyreSizes { axleNo tyreSizeId }`;
+  dailyAvgRunningKm photoPath status spareTyreCount axleTyreSizes { axleNo tyreSizeId }
+  brand model year odometerKm contactMobile`;
 
 /** Customer trucks only (`ownFleet: false`), tracker or not. The GPS screens ask for `hasDevice: true`. */
 export const CUSTOMER_VEHICLES = /* GraphQL */ `
@@ -148,10 +155,12 @@ export const CUSTOMER_VEHICLES = /* GraphQL */ `
 export type CustomerVehiclesResult = { vehicles: { data: CustomerVehicle[] } };
 
 const CV_ARGS = `$vehicleName: String, $customerId: ID, $axleConfigurationId: ID, $application: String,
-  $dailyAvgRunningKm: Float, $photoPath: String, $status: String, $spareTyreCount: Int`;
+  $dailyAvgRunningKm: Float, $photoPath: String, $status: String, $spareTyreCount: Int,
+  $brand: String, $model: String, $year: Int, $odometerKm: Float, $contactMobile: String`;
 const CV_PASS = `vehicleName: $vehicleName, customerId: $customerId, axleConfigurationId: $axleConfigurationId,
   application: $application, dailyAvgRunningKm: $dailyAvgRunningKm, photoPath: $photoPath, status: $status,
-  spareTyreCount: $spareTyreCount`;
+  spareTyreCount: $spareTyreCount,
+  brand: $brand, model: $model, year: $year, odometerKm: $odometerKm, contactMobile: $contactMobile`;
 
 /** A customer vehicle: no GPS fields (install date, payment type, limits are optional now). */
 export const CREATE_CUSTOMER_VEHICLE = /* GraphQL */ `
@@ -250,6 +259,11 @@ export const AXLE_API_PROBE = /* GraphQL */ `
         name
       }
     }
+    v: __type(name: "Vehicle") {
+      fields {
+        name
+      }
+    }
     q: __type(name: "Query") {
       fields {
         name
@@ -262,6 +276,7 @@ export type AxleApiProbeResult = {
   a: { fields: Array<{ name: string }> } | null;
   p: { fields: Array<{ name: string }> } | null;
   q: { fields: Array<{ name: string }> } | null;
+  v?: { fields: Array<{ name: string }> } | null;
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -541,6 +556,41 @@ export const SAVE_VEHICLE_TYRE_PLAN = /* GraphQL */ `
     $removals: [TyrePlanRemovalInput!]
   ) {
     saveVehicleTyrePlan(vehicleId: $vehicleId, positions: $positions, removals: $removals) {
+      id
+    }
+  }
+`;
+
+// ---------------------------------------------------------------------------------------------
+// Workbook parity (backend-requests/tyres-workbook-parity.md): serials and the driver's name
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The serial number of the tyre on each listed position (requested from the backend, not live yet;
+ * TW2): blank clears it. Switched on from the schema (useAxleApi().serials). The serial is read
+ * back as `tyrePositions.tyre.serialNo`.
+ */
+export const SET_VEHICLE_TYRE_POSITION_SERIALS = /* GraphQL */ `
+  mutation SetVehicleTyrePositionSerials($vehicleId: ID!, $tyres: [TyrePositionSerialInput!]!) {
+    setVehicleTyrePositionSerials(vehicleId: $vehicleId, tyres: $tyres) {
+      id
+    }
+  }
+`;
+
+/** The driver's name on a customer vehicle (requested, TW3; switched on by useAxleApi().driverName). */
+export const VEHICLE_DRIVER_NAME = /* GraphQL */ `
+  query VehicleDriverName($id: ID!) {
+    vehicle(id: $id) {
+      id
+      driverName
+    }
+  }
+`;
+export type VehicleDriverNameResult = { vehicle: { id: string; driverName: string | null } | null };
+export const SET_VEHICLE_DRIVER_NAME = /* GraphQL */ `
+  mutation SetVehicleDriverName($id: ID!, $driverName: String) {
+    updateVehicle(id: $id, driverName: $driverName) {
       id
     }
   }
