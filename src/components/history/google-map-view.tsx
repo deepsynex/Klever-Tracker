@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { PositionHistoryPoint, RoutePoint } from "@/lib/graphql/operations";
 import { formatInCompanyTz } from "@/lib/company-time";
 import { useMapConfig } from "@/lib/map-settings";
+import { vehicleBadgeSvg } from "@/components/map/vehicle-badge";
 import { IGNITION_OFF, IGNITION_ON, nearestFixIndex, type TripEvent } from "@/lib/history/trip-events";
 import {
   bearing,
@@ -47,8 +48,11 @@ function toFixes(points: PositionHistoryPoint[]): Fix[] {
   });
 }
 
-/** Playback arrow style; `path` and `rotation` are added where it's drawn. */
-const VEHICLE_ICON = { scale: 6, fillColor: "#3BB8AE", fillOpacity: 1, strokeColor: "#102422", strokeWeight: 2 };
+/** The playback vehicle: the shared map badge as an image, its pointer turned to `heading`. */
+function playbackIcon(heading: number) {
+  const maps = window.google!.maps as unknown as { Point: new (x: number, y: number) => unknown };
+  return { url: vehicleBadgeSvg({ heading }), anchor: new maps.Point(22, 22) };
+}
 
 /** Base GPS track styles: faint under a snapped road path, prominent on its own. */
 const TRACK_UNDER_SNAP = { strokeColor: "#566B68", strokeOpacity: 0.4, strokeWeight: 2 };
@@ -482,7 +486,7 @@ function GoogleHistoryMap({
       position: { lat: startPoint.locationLat, lng: startPoint.locationLng },
       map: mapRef.current,
       zIndex: 999,
-      icon: { ...VEHICLE_ICON, path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW, rotation: 0 },
+      icon: playbackIcon(0),
     });
 
     mapRef.current.fitBounds(bounds);
@@ -521,7 +525,7 @@ function GoogleHistoryMap({
 
       const latLng = new maps.LatLng(position.lat, position.lng);
       marker.setPosition(latLng);
-      marker.setIcon({ ...VEHICLE_ICON, path: maps.SymbolPath.FORWARD_CLOSED_ARROW, rotation: lastHeadingRef.current });
+      marker.setIcon(playbackIcon(lastHeadingRef.current));
       return latLng;
     };
 

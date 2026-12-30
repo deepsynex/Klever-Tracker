@@ -38,8 +38,8 @@ export const VehicleTile = memo(function VehicleTile(p: Props) {
   const onUserMove = useCallback(() => onFollow(id, false), [onFollow, id]);
   // The track object is stable (mutated in place); `version` tells the map it changed.
   const entries = useMemo(
-    () => [{ id: p.id, label: p.plate, color: "var(--primary)", track: p.track }],
-    [p.id, p.plate, p.track],
+    () => [{ id: p.id, label: p.plate, color: "var(--primary)", track: p.track, typeName: p.typeName }],
+    [p.id, p.plate, p.track, p.typeName],
   );
   const resolvedEntries = useResolvedColor(entries);
   const mapBox = useRef<HTMLDivElement>(null);

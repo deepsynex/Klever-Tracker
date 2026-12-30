@@ -1,11 +1,11 @@
 "use client";
 
+import { VehicleBadge } from "@/components/map/vehicle-badge";
 import { AdvancedMarker, APIProvider, Map, useMap } from "@vis.gl/react-google-maps";
-import { Truck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import type { FleetStatus, FleetVehicle } from "@/lib/dashboard/data";
+import type { FleetVehicle } from "@/lib/dashboard/data";
 import { DUBAI_CENTER } from "@/lib/heatmap/client";
 import { useMapConfig } from "@/lib/map-settings";
 import { cn } from "@/lib/utils";
@@ -16,24 +16,12 @@ const FleetOsmMap = dynamic(() => import("./fleet-osm-map").then((m) => m.FleetO
   loading: () => <div className="size-full animate-pulse bg-surface-2" />,
 }) as typeof import("./fleet-osm-map").FleetOsmMap; // dynamic() drops the generic
 
-const TONE: Record<FleetStatus, string> = {
-  moving: "bg-moving",
-  stopped: "bg-stopped",
-  offline: "bg-offline",
-};
 
 function VehicleTag({ vehicle }: { vehicle: FleetVehicle }) {
   const t = useTranslations("dashboard.map");
   return (
     <div className="flex items-start gap-1.5" dir="ltr">
-      <span
-        className={cn(
-          "mt-1 grid size-8 place-items-center rounded-full text-white ring-4 ring-white/70 shadow-md",
-          TONE[vehicle.status],
-        )}
-      >
-        <Truck className="size-4" aria-hidden />
-      </span>
+      <VehicleBadge status={vehicle.status} className="mt-1 shrink-0" />
       <span className="rounded-lg bg-white px-2.5 py-1.5 text-start shadow-[0_8px_20px_-8px_rgb(16_36_34/0.35)]">
         <span className="block text-[11px] font-bold leading-tight text-[#102422]">{vehicle.label}</span>
         <span

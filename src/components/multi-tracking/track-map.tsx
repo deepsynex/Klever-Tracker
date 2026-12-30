@@ -2,6 +2,7 @@
 
 import { AdvancedMarker, Map, useMap } from "@vis.gl/react-google-maps";
 import dynamic from "next/dynamic";
+import { VehicleBadge } from "@/components/map/vehicle-badge";
 import { useEffect, useRef, useState } from "react";
 import { DUBAI_CENTER } from "@/lib/heatmap/client";
 import { headingOf, type LiveStatus, type Track } from "@/lib/multi-tracking/core";
@@ -20,7 +21,8 @@ export const STATUS_COLOR: Record<LiveStatus, string> = {
   offline: "var(--status-offline)",
 };
 
-export type MapEntry = { id: string; label: string; color: string; track: Track };
+/** `typeName`: the vehicle type's name, for the marker's icon (a car when unknown). */
+export type MapEntry = { id: string; label: string; color: string; track: Track; typeName?: string | null };
 
 export type Props = {
   mode: "tile" | "single";
@@ -257,7 +259,10 @@ function VehicleMarker({ entry, version, labelled }: { entry: MapEntry; version:
   );
 }
 
-/** The vehicle's status disc, turned to its heading, with its plate when `labelled`. Shared with the OpenStreetMap map. */
+/**
+ * The vehicle's car (status colour, turned to its heading), with its plate when
+ * `labelled`. Shared with the OpenStreetMap map.
+ */
 export function VehicleMarkerBody({ entry, version, labelled }: { entry: MapEntry; version: number; labelled: boolean }) {
   const status = entry.track.latest?.status ?? "offline";
   const color = STATUS_COLOR[status];
@@ -267,22 +272,13 @@ export function VehicleMarkerBody({ entry, version, labelled }: { entry: MapEntr
         {status === "moving" ? (
           <span className="absolute size-6 rounded-full animate-ping-soft" style={{ background: color }} />
         ) : null}
-        <span
-          className="relative grid size-8 place-items-center rounded-full border-2 shadow-[0_8px_20px_-6px_rgb(0_0_0/0.55)] transition-transform duration-700 ease-out"
-          style={{
-            background: color,
-            borderColor: labelled ? entry.color : "white",
-            transform: `rotate(${heading}deg)`,
-          }}
-        >
-          <svg viewBox="0 0 24 24" className="size-4 text-white" fill="currentColor">
-            {status === "moving" || status === "idle" ? (
-              <path d="M12 2.5 19.5 20 12 16.2 4.5 20Z" />
-            ) : (
-              <circle cx="12" cy="12" r="5" />
-            )}
-          </svg>
-        </span>
+        <VehicleBadge
+          typeName={entry.typeName}
+          status={status}
+          heading={heading}
+          size="sm"
+          className="relative"
+        />
         {labelled ? (
           <span
             className="glass-panel absolute top-full mt-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-bold text-foreground"

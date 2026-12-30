@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -140,7 +140,6 @@ export function HeatmapView({ today }: { today: string }) {
   const [runId, setRunId] = useState(0);
   const [gridZoom, setGridZoom] = useState(gridZoomLevel(DEFAULT_ZOOM));
   const zoomTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const initialLoadedRef = useRef(false);
 
   // Heatmap toolbar: default to rainbow gradient, 70% opacity, 30px radius (matching screenshot)
   const [toolbar, setToolbar] = useState<ToolbarState>({
@@ -214,21 +213,7 @@ export function HeatmapView({ today }: { today: string }) {
     return targets.filter((x) => x.label.toLowerCase().includes(q));
   }, [targets, vehicleSearch]);
 
-  // Initial load: populate heatmap on mount with real data from the database
-  useEffect(() => {
-    if (targets.length > 0 && !initialLoadedRef.current) {
-      initialLoadedRef.current = true;
-      const initialTargets = targets;
-      const query: Omit<HeatmapQuery, "zoom"> = {
-        vehicleIds: initialTargets.filter((x) => x.kind === "vehicle").map((x) => x.id),
-        deviceIds: initialTargets.filter((x) => x.kind === "device").map((x) => x.id),
-        from: companyTimeToUtcIso(fromDate, fromTime),
-        to: companyTimeToUtcIso(toDate, toTime, 59),
-        mode,
-      };
-      setSubmitted({ ...query, id: 1 });
-    }
-  }, [targets, fromDate, fromTime, toDate, toTime, mode]);
+  // No heatmap until the user clicks Show: the map starts with only the vehicles' markers.
 
   const heatmap = useQuery({
     queryKey: ["heatmap", "cells", submitted, gridZoom],
@@ -298,6 +283,8 @@ export function HeatmapView({ today }: { today: string }) {
   const onClear = () => {
     setSelected([]);
     setFormErrors({});
+    // The heatmap goes too: it only shows after Show.
+    setSubmitted(null);
   };
 
   const toggleFullscreen = () => {
@@ -659,6 +646,8 @@ export function HeatmapView({ today }: { today: string }) {
                 Clear
               </Button>
             </div>
+
+            {submitted === null ? <p className="text-[11px] text-muted-foreground">{t("filters.showHint")}</p> : null}
 
             {/* Summary of the heatmap shown */}
             {data && (

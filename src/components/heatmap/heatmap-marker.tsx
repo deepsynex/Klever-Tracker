@@ -1,9 +1,8 @@
 "use client";
 
-import { Bike, CarFront, Truck } from "lucide-react";
+import { VehicleBadge } from "@/components/map/vehicle-badge";
 import { useTranslations } from "next-intl";
 import { formatInCompanyTz, useCompanyTimeZone } from "@/lib/company-time";
-import { cn } from "@/lib/utils";
 
 /** A vehicle's latest position on the heatmap (shared by the Google and OpenStreetMap maps). */
 export type VehicleMapMarker = {
@@ -16,24 +15,9 @@ export type VehicleMapMarker = {
   totalPoints?: number;
 };
 
-/** Round coloured badge with the vehicle-type icon. */
+/** The shared top-down car, like every other map. */
 export function VehicleMarkerIcon({ marker }: { marker: VehicleMapMarker }) {
-  return (
-    <div
-      className={cn(
-        "grid size-9 cursor-pointer place-items-center rounded-full text-white shadow-lg ring-2 ring-white transition-transform hover:scale-110",
-        marker.kind === "bike" ? "bg-[#f4511e]" : marker.kind === "truck" ? "bg-[#00897b]" : "bg-[#1e88e5]",
-      )}
-    >
-      {marker.kind === "bike" ? (
-        <Bike className="size-4.5" />
-      ) : marker.kind === "truck" ? (
-        <Truck className="size-4.5" />
-      ) : (
-        <CarFront className="size-4.5" />
-      )}
-    </div>
-  );
+  return <VehicleBadge kind={marker.kind} className="hover:scale-110" />;
 }
 
 /** The marker's popup: location, last update in the company time zone, speed, points in the window. */

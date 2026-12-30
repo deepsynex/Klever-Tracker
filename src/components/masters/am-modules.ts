@@ -4,6 +4,7 @@ import {
   Blocks,
   Building2,
   CircleUserRound,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- icons of the menu entries hidden below
   Gauge,
   IdCard,
   KeyRound,
@@ -51,6 +52,7 @@ export const AM_MODULES: Array<{
   { key: "deviceLog", href: "/device-log", icon: Repeat, perm: ["vehicles"] },
   { key: "profile", href: PROFILE_HREF, icon: CircleUserRound },
   { key: "changePassword", href: CHANGE_PASSWORD_HREF, icon: KeyRound },
-  { key: "driverBehaviour", href: "/driver-behaviour", icon: Gauge, perm: ["other"] },
+  // Hidden from the menu for now (the page still works by address); uncomment to show again.
+  // { key: "driverBehaviour", href: "/driver-behaviour", icon: Gauge, perm: ["other"] },
   { key: "mapSettings", href: MAP_SETTINGS_HREF, icon: Map, superAdmin: true },
 ];

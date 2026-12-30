@@ -2592,7 +2592,8 @@
       "weightMode": "Weight mode",
       "show": "Show",
       "clear": "Clear",
-      "loading": "Loading…"
+      "loading": "Loading…",
+      "showHint": "Choose vehicles and a period, then click Show to build the heatmap."
     },
     "modes": {
       "density": {

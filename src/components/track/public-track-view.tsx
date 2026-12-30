@@ -1,5 +1,6 @@
 "use client";
 
+import { vehicleBadgeSvg } from "@/components/map/vehicle-badge";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, ExternalLink, Gauge, LinkIcon, MapPinOff, Navigation } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -160,7 +161,10 @@ function Notice({ icon, title, children }: { icon: ReactNode; title: string; chi
   );
 }
 
-const ARROW = { scale: 7, fillColor: "#0B6E69", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2 };
+/** The shared map badge as an image, its pointer turned to `rotation`. */
+function badgeIcon(maps: { Point: new (x: number, y: number) => unknown }, rotation: number) {
+  return { url: vehicleBadgeSvg({ heading: rotation }), anchor: new maps.Point(22, 22) };
+}
 
 type MapLike = { panTo: (p: unknown) => void; setCenter: (p: unknown) => void };
 type MarkerLike = { setPosition: (p: unknown) => void; setIcon: (i: unknown) => void };
@@ -218,7 +222,7 @@ function LiveMap({
           position: center,
           map: mapRef.current,
           title: label ?? undefined,
-          icon: { ...ARROW, path: maps.SymbolPath.FORWARD_CLOSED_ARROW, rotation: rotationRef.current },
+          icon: badgeIcon(maps as unknown as { Point: new (x: number, y: number) => unknown }, rotationRef.current),
         });
         shownRef.current = center;
         setReady(true);
@@ -246,7 +250,7 @@ function LiveMap({
       rotationRef.current = rotation;
       const position = new maps.LatLng(p.lat, p.lng);
       marker.setPosition(position);
-      marker.setIcon({ ...ARROW, path: maps.SymbolPath.FORWARD_CLOSED_ARROW, rotation });
+      marker.setIcon(badgeIcon(maps as unknown as { Point: new (x: number, y: number) => unknown }, rotation));
       if (follow === "pan") map.panTo(position);
       else map.setCenter(position);
     };

@@ -1,7 +1,7 @@
 "use client";
 
 import { AdvancedMarker, AdvancedMarkerAnchorPoint, APIProvider, Map, useMap } from "@vis.gl/react-google-maps";
-import { Bike, CarFront, LocateFixed, Timer, Truck, UserSearch, X } from "lucide-react";
+import { Bike, CarFront, LocateFixed, Timer, Truck, X } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -30,7 +30,8 @@ import { IdlingPanel } from "./idling-panel";
 import { GoogleMapViewControl } from "./map-view-switch";
 import { GeofenceToolbar, GoogleGeofenceLayer, ToolbarButton, useLiveGeofences } from "./live-geofences";
 import { useGlidingVehicles } from "./use-gliding-vehicles";
-import { CarTopDown, ClusterBubble, PlateTag } from "./vehicle-marker";
+import { VehicleBadge } from "@/components/map/vehicle-badge";
+import { ClusterBubble, PlateTag } from "./vehicle-marker";
 
 /** How often the live map asks for every vehicle's newest fix; a moving vehicle glides between them. */
 const LIVE_REFRESH_MS = 30_000;
@@ -97,7 +98,8 @@ function VehicleArrow({ vehicle, selected, hovered }: { vehicle: LiveVehicle; se
   return (
     <div className="relative grid size-11 cursor-pointer place-items-center">
       {selected ? <span className="absolute inset-0 animate-ping rounded-full bg-primary/30" aria-hidden /> : null}
-      <CarTopDown
+      <VehicleBadge
+        kind={vehicle.kind}
         status={vehicle.status}
         heading={vehicle.heading}
         className={cn((hovered || selected) && "scale-125")}
@@ -595,12 +597,14 @@ export function LiveTrackingView() {
           pressed={fleetPanel === "vehicles"}
           onClick={() => setFleetPanel((p) => (p === "vehicles" ? null : "vehicles"))}
         />
+        {/* Search Driver: hidden for now; uncomment (and the UserSearch import) to show it again.
         <ToolbarButton
           icon={<UserSearch />}
           label={tFleet("buttons.drivers")}
           pressed={fleetPanel === "drivers"}
           onClick={() => setFleetPanel((p) => (p === "drivers" ? null : "drivers"))}
         />
+        */}
         <ToolbarButton
           icon={<Timer />}
           label={tIdling("button")}

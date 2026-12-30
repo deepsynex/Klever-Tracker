@@ -1,5 +1,6 @@
 "use client";
 
+import { VehicleBadge } from "@/components/map/vehicle-badge";
 import { useQuery } from "@tanstack/react-query";
 import { AdvancedMarker, APIProvider, Map as GoogleMap } from "@vis.gl/react-google-maps";
 import {
@@ -903,9 +904,7 @@ export function DetailedTrackingView() {
                 <div className="size-full animate-pulse bg-surface-2" />
               ) : mapConfig.mapProvider === "osm" && mapConfig.maptilerApiKey && mapModalVehicle.lat && mapModalVehicle.lng ? (
                 <DetailedOsmMap maptilerKey={mapConfig.maptilerApiKey} lat={mapModalVehicle.lat} lng={mapModalVehicle.lng}>
-                  <div className="grid size-10 place-items-center rounded-full bg-[#00897b] text-white ring-4 ring-white shadow-xl animate-bounce">
-                    <Truck className="size-5" />
-                  </div>
+                  <VehicleBadge className="animate-bounce" />
                 </DetailedOsmMap>
               ) : apiKey && mapModalVehicle.lat && mapModalVehicle.lng ? (
                 <APIProvider apiKey={apiKey}>
@@ -917,9 +916,7 @@ export function DetailedTrackingView() {
                     gestureHandling="greedy"
                   >
                     <AdvancedMarker position={{ lat: mapModalVehicle.lat, lng: mapModalVehicle.lng }}>
-                      <div className="grid size-10 place-items-center rounded-full bg-[#00897b] text-white ring-4 ring-white shadow-xl animate-bounce">
-                        <Truck className="size-5" />
-                      </div>
+                      <VehicleBadge className="animate-bounce" />
                     </AdvancedMarker>
                   </GoogleMap>
                 </APIProvider>
