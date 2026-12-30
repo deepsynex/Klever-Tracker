@@ -1,13 +1,12 @@
 "use client";
 
+import { VehicleBadge } from "@/components/map/vehicle-badge";
 import { useEffect, useRef, useState } from "react";
 import Map, { FullscreenControl, Marker, NavigationControl, useMap } from "react-map-gl/maplibre";
 import { bearing, metres, type LatLng } from "@/lib/history/road-path";
 import { maptilerStyleUrl } from "@/lib/maplibre";
 import { glideDurationMs, MAX_GLIDE_METRES } from "@/lib/vehicle-management/helpers";
 
-/** Same arrow colour as the Google version and the Live screen. */
-const ARROW_FILL = "#0B6E69";
 
 /**
  * The public /track map on OpenStreetMap (MapTiler tiles, MapLibre). Like the Google version in
@@ -120,15 +119,9 @@ function GlidingArrow({
 
   return (
     <Marker latitude={shown.position.lat} longitude={shown.position.lng} anchor="center">
-      <svg
-        viewBox="0 0 24 24"
-        className="size-8 drop-shadow-md"
-        style={{ transform: `rotate(${shown.rotation}deg)` }}
-        role="img"
-        aria-label={label ?? undefined}
-      >
-        <path d="M12 2.5 20 21 12 16.8 4 21Z" fill={ARROW_FILL} stroke="#ffffff" strokeWidth="2" strokeLinejoin="round" />
-      </svg>
+      <span role="img" aria-label={label ?? undefined}>
+        <VehicleBadge heading={shown.rotation} />
+      </span>
     </Marker>
   );
 }

@@ -3,6 +3,7 @@
 import type { FeatureCollection, LineString } from "geojson";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Map, { Layer, Marker, NavigationControl, Popup, Source, useMap, type MapRef } from "react-map-gl/maplibre";
+import { VehicleBadge } from "@/components/map/vehicle-badge";
 import type { PositionHistoryPoint } from "@/lib/graphql/operations";
 import { formatInCompanyTz } from "@/lib/company-time";
 import { IGNITION_OFF, IGNITION_ON, nearestFixIndex } from "@/lib/history/trip-events";
@@ -319,9 +320,7 @@ function PlaybackArrow({
   if (!pose) return null;
   return (
     <Marker latitude={pose.lat} longitude={pose.lng} anchor="center" style={{ zIndex: 10 }}>
-      <svg viewBox="0 0 24 24" className="size-7 drop-shadow-md" style={{ transform: `rotate(${pose.heading}deg)` }} aria-hidden>
-        <path d="M12 2.5 20 21 12 16.8 4 21Z" fill="#3BB8AE" stroke="#102422" strokeWidth="2" strokeLinejoin="round" />
-      </svg>
+      <VehicleBadge heading={pose.heading} />
     </Marker>
   );
 }

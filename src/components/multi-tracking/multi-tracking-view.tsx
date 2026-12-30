@@ -183,9 +183,12 @@ function Workspace({ userKey, apiKey, osm }: { userKey: string; apiKey: string; 
     () =>
       selected.flatMap((id, i) => {
         const track = tracks.get(id);
-        return track ? [{ id, label: known.get(id)?.plateNo ?? `#${id}`, color: trailColor(i), track }] : [];
+        const v = known.get(id);
+        return track
+          ? [{ id, label: v?.plateNo ?? `#${id}`, color: trailColor(i), track, typeName: typeName(v?.vehicleTypeId ?? null) }]
+          : [];
       }),
-    [selected, tracks, known],
+    [selected, tracks, known, typeName],
   );
   const resolvedSingle = useResolvedColor<MapEntry>(singleEntries);
 
