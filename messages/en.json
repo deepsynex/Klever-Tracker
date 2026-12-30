@@ -483,7 +483,7 @@
       "modules": {
         "label": "Vehicle management sections",
         "vehicles": "Vehicle details",
-        "deviceStock": "Device stock",
+        "deviceStock": "Device",
         "allocations": "Allocate & return",
         "maintenance": "Maintenance",
         "tempSensors": "Temp sensors",
@@ -1319,7 +1319,7 @@
         }
       },
       "deviceStock": {
-        "title": "Device stock",
+        "title": "Device",
         "description": "Your GPS devices and SIM cards. Add many at once; they wait here, unassigned, until you pick one on a vehicle's Device & SIM tab.",
         "tabs": {
           "devices": "GPS devices",
