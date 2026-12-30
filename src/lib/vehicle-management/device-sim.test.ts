@@ -33,6 +33,11 @@ describe("selectableSims", () => {
     expect(selectableSims(sims, "7", "", null).map((s) => s.id)).toEqual(["s2"]);
     expect(selectableSims(sims, "8", "", null).map((s) => s.id)).toEqual(["s4"]);
   });
+
+  it("leaves out free SIMs that are suspended or expired", () => {
+    const more = [...sims, { id: "s5", companyId: "7", vehicleId: null, status: "suspended" }, { id: "s6", companyId: "7", vehicleId: null, status: "active" }];
+    expect(selectableSims(more, "7", "", null).map((s) => s.id)).toEqual(["s2", "s6"]);
+  });
 });
 
 describe("planSimChanges", () => {
@@ -73,10 +78,13 @@ describe("vehicle device", () => {
     { id: "d2", companyId: "7", vehicleId: null },
     { id: "d3", companyId: "7", vehicleId: "20" },
     { id: "d4", companyId: "8", vehicleId: null },
+    { id: "d5", companyId: "7", vehicleId: null, status: "faulty" },
+    { id: "d6", companyId: "7", vehicleId: null, status: "retired" },
+    { id: "d7", companyId: "7", vehicleId: null, status: "in_stock" },
   ];
 
-  it("offers the vehicle's own device and the company's free ones", () => {
-    expect(selectableDevices(devices, "7", "10").map((d) => d.id)).toEqual(["d1", "d2"]);
+  it("offers the vehicle's own device and the company's unassigned ones in stock", () => {
+    expect(selectableDevices(devices, "7", "10").map((d) => d.id)).toEqual(["d1", "d2", "d7"]);
     expect(selectableDevices(devices, "8", "30").map((d) => d.id)).toEqual(["d4"]);
   });
 

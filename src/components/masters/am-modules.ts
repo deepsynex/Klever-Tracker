@@ -9,6 +9,7 @@ import {
   KeyRound,
   Map,
   Network,
+  Repeat,
   ScrollText,
   ShieldCheck,
   Users,
@@ -46,6 +47,8 @@ export const AM_MODULES: Array<{
   { key: "departments", href: "/departments", icon: Network, perm: ["department"] },
   { key: "notificationRules", href: "/notification-rules", icon: BellRing, perm: ["alerts"] },
   { key: "auditLog", href: AUDIT_HREF, icon: ScrollText, perm: ["admin"] },
+  // The API reads the device log with admin → view (backend DL3 asks for a vehicles right).
+  { key: "deviceLog", href: "/device-log", icon: Repeat, perm: ["vehicles"] },
   { key: "profile", href: PROFILE_HREF, icon: CircleUserRound },
   { key: "changePassword", href: CHANGE_PASSWORD_HREF, icon: KeyRound },
   { key: "driverBehaviour", href: "/driver-behaviour", icon: Gauge, perm: ["other"] },

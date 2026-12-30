@@ -101,7 +101,9 @@
     "installedNeedsVehicle": "Choose the vehicle this device is installed in, or change its status.",
     "iccid": "Enter the SIM's ICCID: 18 to 22 digits, printed on the SIM card.",
     "duplicateIccid": "A SIM with this ICCID is already registered. Choose it from the list instead.",
-    "duplicateSerial": "Another tyre already has this serial number."
+    "duplicateSerial": "Another tyre already has this serial number.",
+    "duplicateInList": "Another row above has the same number.",
+    "numberAsText": "Excel rounded these long numbers, so they were skipped. Format the column as Text, type them again and re-import."
   },
   "errors": {
     "invalid_credentials": "The email or password is incorrect.",
@@ -481,6 +483,7 @@
       "modules": {
         "label": "Vehicle management sections",
         "vehicles": "Vehicle details",
+        "deviceStock": "Device stock",
         "allocations": "Allocate & return",
         "maintenance": "Maintenance",
         "tempSensors": "Temp sensors",
@@ -495,6 +498,7 @@
       },
       "moduleHints": {
         "vehicles": "The fleet list and each vehicle's full record, documents, sensors and fuel tanks.",
+        "deviceStock": "Add GPS devices and SIM cards in bulk, then fit them to vehicles.",
         "allocations": "Hand a vehicle to a driver or project, then record its return and charges.",
         "maintenance": "Garage visits with their bill's line items.",
         "tempSensors": "Temperature sensors per vehicle, with low and high limits.",
@@ -651,13 +655,110 @@
           "maxVoltage": "Max voltage (V)",
           "lowLimit": "Low limit (°C)",
           "highLimit": "High limit (°C)",
-          "sortOrder": "Order"
+          "sortOrder": "Order",
+          "detectedTitle": "Sensors on this vehicle's tracker",
+          "autoNote": "Found automatically from what the tracker sends, with each sensor's official name. Read-only.",
+          "lastReport": "Last report {time}",
+          "noData": "No sensor data from this vehicle's tracker yet. Sensors appear here by themselves once its device sends data.",
+          "readAt": "Read at {time}",
+          "on": "On",
+          "off": "Off",
+          "status": {
+            "ok": "Working",
+            "low": "Below limit",
+            "high": "Above limit",
+            "stale": "No recent data"
+          },
+          "names": {
+            "ignition": "Ignition",
+            "movement": "Movement",
+            "externalVoltage": "External Voltage",
+            "batteryVoltage": "Battery Voltage",
+            "batteryLevel": "Battery Level",
+            "batteryCurrent": "Battery Current",
+            "gsmSignal": "GSM Signal",
+            "gnssStatus": "GNSS Status",
+            "gnssHdop": "GNSS HDOP",
+            "speed": "Speed",
+            "totalOdometer": "Total Odometer",
+            "tripOdometer": "Trip Odometer",
+            "ignitionOnCounter": "Ignition On Counter",
+            "ecoScore": "Eco Score",
+            "axisX": "Axis X",
+            "axisY": "Axis Y",
+            "axisZ": "Axis Z",
+            "btStatus": "BT Status",
+            "din1": "Digital Input 1",
+            "din2": "Digital Input 2",
+            "din3": "Digital Input 3",
+            "din4": "Digital Input 4",
+            "ain1": "Analog Input 1",
+            "ain2": "Analog Input 2",
+            "dout1": "Digital Output 1",
+            "dout2": "Digital Output 2",
+            "dout3": "Digital Output 3",
+            "bleTemp1": "BLE Temperature #1",
+            "bleTemp2": "BLE Temperature #2",
+            "bleTemp3": "BLE Temperature #3",
+            "bleTemp4": "BLE Temperature #4",
+            "dallasTemp1": "Dallas Temperature 1",
+            "dallasTemp2": "Dallas Temperature 2",
+            "dallasTemp3": "Dallas Temperature 3",
+            "dallasTemp4": "Dallas Temperature 4"
+          },
+          "signal": "{n} of 5",
+          "gnss": {
+            "fix": "Fix",
+            "noFix": "No fix",
+            "other": "Status {n}"
+          },
+          "groups": {
+            "builtIn": "Built-in sensors",
+            "io": "Inputs and outputs",
+            "plugIn": "Plug-in sensors"
+          },
+          "groupCount": "{working} of {total} working",
+          "eye": {
+            "title": "EYE sensors",
+            "count": "{working} of {total} reporting",
+            "unnamed": "Sensor #{id}",
+            "readAt": "read {time}",
+            "noLimits": "No temperature limits",
+            "limits": "Limits {low} to {high}",
+            "status": {
+              "ok": "Reporting",
+              "low": "Below limit",
+              "high": "Above limit",
+              "notReporting": "Not reporting",
+              "noReading": "No reading yet"
+            },
+            "temperature": "Temperature",
+            "humidity": "Humidity",
+            "battery": "Battery",
+            "lowBattery": "low",
+            "movement": "Movement",
+            "moving": "Moving",
+            "still": "Still",
+            "magnet": "Magnet",
+            "detected": "Detected",
+            "none": "None",
+            "showHistory": "Show history",
+            "hideHistory": "Hide history",
+            "day": "Day",
+            "total": "{n} readings",
+            "noHistory": "No readings on this day.",
+            "newer": "Newer",
+            "older": "Older",
+            "page": "Page {page} of {last}"
+          }
         },
         "sensorTypes": {
           "analog_input": "Analog input",
           "digital_input": "Digital input",
           "temperature": "Temperature",
-          "ble_temperature_humidity": "BLE temperature & humidity"
+          "ble_temperature_humidity": "BLE temperature & humidity",
+          "digital_output": "Digital output",
+          "built_in": "Built-in"
         },
         "tank": {
           "add": "Add fuel tank",
@@ -1200,7 +1301,98 @@
         "testEmailSending": "Sending test email…",
         "testEmailSent": "{n, plural, one {Test email sent to # recipient.} other {Test email sent to # recipients.}} It uses sample alert details.",
         "testEmailNotSent": "The test email wasn't sent. Check the recipients' email addresses and try again.",
-        "reachHint": "In the app and browser push go to everyone in this company who can see the vehicle and has turned on Browser notifications in their Profile. No recipients needed."
+        "reachHint": "In the app and browser push go to everyone in this company who can see the vehicle and has turned on Browser notifications in their Profile. No recipients needed.",
+        "thresholds": {
+          "temperature_high": "High temperature limit (°C)",
+          "temperature_highHint": "Alert when a sensor reads above this.",
+          "temperature_low": "Low temperature limit (°C)",
+          "temperature_lowHint": "Alert when a sensor reads below this.",
+          "sensor_low_battery": "Sensor battery limit (V)",
+          "sensor_low_batteryHint": "Alert when a sensor's battery drops below this, e.g. 2.9.",
+          "errors": {
+            "required": "Enter a limit for this alert.",
+            "number": "Enter a number.",
+            "temperatureRange": "Enter a temperature from −60 to 150 °C.",
+            "voltageRange": "Enter a voltage from 0.5 to 5 V.",
+            "lowBelowHigh": "The low limit must be below the high limit."
+          }
+        }
+      },
+      "deviceStock": {
+        "title": "Device stock",
+        "description": "Your GPS devices and SIM cards. Add many at once; they wait here, unassigned, until you pick one on a vehicle's Device & SIM tab.",
+        "tabs": {
+          "devices": "GPS devices",
+          "sims": "SIM cards"
+        },
+        "addDevices": "Add devices",
+        "addSims": "Add SIMs",
+        "pickCompany": "Choose a company at the top to add devices or SIMs to its stock.",
+        "kpi": {
+          "devices": "Devices",
+          "inStock": "In stock, unassigned",
+          "installed": "In a vehicle",
+          "faulty": "Faulty or retired",
+          "sims": "SIM cards",
+          "free": "Free, active",
+          "linked": "In a vehicle",
+          "inactive": "Suspended or expired"
+        },
+        "searchDevices": "Search IMEI, model, batch or vehicle",
+        "searchSims": "Search ICCID, SIM number or vehicle",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "simFree": "Not in a vehicle",
+        "simLinked": "In a vehicle",
+        "simStatuses": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "expired": "Expired"
+        },
+        "unassigned": "Not assigned",
+        "noModel": "No model",
+        "warrantyUntil": "Warranty until {date}",
+        "noMatch": "Nothing matches your search.",
+        "empty": {
+          "devices": "No devices yet. Use Add devices to put some in stock.",
+          "sims": "No SIM cards yet. Use Add SIMs to put some in stock."
+        },
+        "addDevicesTitle": "Add devices to {company}",
+        "addSimsTitle": "Add SIMs to {company}",
+        "addDevicesHint": "They go into stock as \"In stock\", in no vehicle. Fit one to a vehicle from its Device & SIM tab.",
+        "addSimsHint": "They go into stock as active SIMs, in no vehicle. Put one in a vehicle from its Device & SIM tab.",
+        "provider": "Provider",
+        "import": {
+          "title": "Import from Excel",
+          "description": "Download the template, fill one row per unit, then choose the file. Its rows are added below so you can check them before saving.",
+          "template": "Download template",
+          "choose": "Choose .xlsx file",
+          "tooBig": "The file is too large. The limit is {max} MB.",
+          "unreadable": "This file couldn't be read. Save it as .xlsx and try again.",
+          "missingColumn": "The sheet has no {column} column. Use the template's headers.",
+          "tooManyRows": "That makes {count} rows. Add at most {max} at a time.",
+          "noRows": "The sheet has no rows to add.",
+          "loaded": "{count, plural, one {# row} other {# rows}} loaded from the file. Check them, then save.",
+          "rows": "Sheet rows: {rows}."
+        },
+        "shared": {
+          "title": "Same for all rows",
+          "description": "Fill these once and apply them to every row below. Empty fields are left as they are.",
+          "apply": "Apply to all rows"
+        },
+        "rowsTitle": "Rows",
+        "pasteHint": "Tip: paste a list of {field}s into a row's first field to fill one row each.",
+        "addRow": "Add row",
+        "removeRow": "Remove row {n}",
+        "rowCount": "{count, plural, =0 {No rows filled} one {# row to add} other {# rows to add}}",
+        "progress": "Adding {done} of {total}…",
+        "saveDevices": "{count, plural, =0 {Add devices} one {Add # device} other {Add # devices}}",
+        "saveSims": "{count, plural, =0 {Add SIMs} one {Add # SIM} other {Add # SIMs}}",
+        "nothingToAdd": "Fill at least one row first.",
+        "fixRows": "{count, plural, one {# row needs} other {# rows need}} fixing. Check the highlighted fields.",
+        "addedDevices": "{count, plural, one {# device} other {# devices}} added to stock.",
+        "addedSims": "{count, plural, one {# SIM} other {# SIMs}} added to stock.",
+        "someFailed": "{count, plural, one {# row wasn't} other {# rows weren't}} added. The reason is under each one."
       }
     },
     "am": {
@@ -1219,7 +1411,8 @@
         "auditLog": "Audit log",
         "profile": "My profile",
         "mapSettings": "Map settings",
-        "notificationRules": "Notification rules"
+        "notificationRules": "Notification rules",
+        "deviceLog": "Device log"
       },
       "moduleHints": {
         "accounts": "Company details, contacts, billing and limits.",
@@ -1230,7 +1423,8 @@
         "driverBehaviour": "How driver scores are calculated for each company.",
         "departments": "Group users by department: add, rename or remove departments.",
         "auditLog": "Who changed what and when, with the values before and after.",
-        "profile": "Your own name, mobile and address."
+        "profile": "Your own name, mobile and address.",
+        "deviceLog": "Where each GPS device and SIM has been: installs, removals and moves between vehicles."
       },
       "accounts": {
         "title": "Accounts",
@@ -1687,6 +1881,65 @@
         "switchedOff": "Switched off",
         "close": "Close",
         "edit": "Edit modules"
+      },
+      "deviceLog": {
+        "title": "Device log",
+        "description": "GPS devices and SIMs installed in, removed from and moved between vehicles, newest first.",
+        "export": "Export",
+        "search": "Search IMEI, ICCID, vehicle or user",
+        "clear": "Clear filters",
+        "filters": {
+          "vehicle": "Vehicle",
+          "allVehicles": "All vehicles",
+          "type": "Type",
+          "allTypes": "Devices and SIMs",
+          "event": "Event",
+          "allEvents": "All events",
+          "from": "From date",
+          "to": "To date"
+        },
+        "kpi": {
+          "movesThisMonth": "Moves this month",
+          "installs": "Installs",
+          "removals": "Removals",
+          "unitsMoved": "Units moved"
+        },
+        "kind": {
+          "moved": "Moved",
+          "installed": "Installed",
+          "removed": "Removed"
+        },
+        "item": {
+          "device": "GPS device",
+          "sim": "SIM"
+        },
+        "cols": {
+          "time": "Time",
+          "event": "Event",
+          "type": "Type",
+          "unit": "IMEI / ICCID",
+          "from": "From vehicle",
+          "to": "To vehicle",
+          "by": "Changed by"
+        },
+        "total": "{n} events",
+        "newestOnly": "newest {n} only",
+        "to": "to",
+        "by": "by {name}",
+        "system": "System",
+        "stints": {
+          "title": "Vehicles {unit} has been in",
+          "beforeLog": "Before the log",
+          "now": "now",
+          "installed": "Installed now"
+        },
+        "duration": {
+          "days": "{days} d {hours} h",
+          "hours": "{hours} h"
+        },
+        "empty": "No device changes recorded yet. Installs, removals and moves appear here as they happen.",
+        "noMatch": "No events match these filters.",
+        "noAccess": "You don't have access to the device log."
       }
     },
     "tyres": {

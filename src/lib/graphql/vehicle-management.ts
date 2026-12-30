@@ -1321,8 +1321,8 @@ export const UPDATE_DEVICE = /* GraphQL */ `
 
 
 export const CREATE_SIM = /* GraphQL */ `
-  mutation CreateSim($companyId: ID, $vehicleId: ID, $simNumber: String, $iccid: String!, $status: String) {
-    createSim(companyId: $companyId, vehicleId: $vehicleId, simNumber: $simNumber, iccid: $iccid, status: $status) {
+  mutation CreateSim($companyId: ID, $vehicleId: ID, $simNumber: String, $iccid: String!, $provider: String, $status: String) {
+    createSim(companyId: $companyId, vehicleId: $vehicleId, simNumber: $simNumber, iccid: $iccid, provider: $provider, status: $status) {
       id
     }
   }

@@ -18,18 +18,21 @@ export function simOfVehicle<T extends SimLink>(sims: T[], vehicleId: string | n
 }
 
 /**
- * SIMs the form may offer: the company's free ones, plus whichever is linked now to the chosen
- * vehicle or to the device's saved vehicle (`currentSimId`).
+ * SIMs the form may offer: the company's free, usable ones (not in any vehicle; active, not
+ * suspended or expired), plus whichever is linked now to the chosen vehicle or to the device's
+ * saved vehicle (`currentSimId`).
  */
-export function selectableSims<T extends SimLink & { companyId: string | null }>(
+export function selectableSims<T extends SimLink & { companyId: string | null; status?: string | null }>(
   sims: T[],
   companyId: string,
   vehicleId: string,
   currentSimId: string | null,
 ): T[] {
+  const usable = (s: T) => !s.status || s.status === "active";
   return sims.filter(
     (s) =>
-      s.id === currentSimId || (s.companyId === companyId && (!s.vehicleId || (vehicleId !== "" && s.vehicleId === vehicleId))),
+      s.id === currentSimId ||
+      (s.companyId === companyId && ((!s.vehicleId && usable(s)) || (vehicleId !== "" && s.vehicleId === vehicleId))),
   );
 }
 
@@ -78,13 +81,16 @@ export function planSimChanges({
 export const NO_DEVICE = "";
 export const NEW_DEVICE = "new";
 
-/** Devices the vehicle may take: the company's devices not in another vehicle, plus its own. */
-export function selectableDevices<T extends { id: string; companyId: string | null; vehicleId: string | null }>(
-  devices: T[],
-  companyId: string,
-  vehicleId: string,
-): T[] {
-  return devices.filter((d) => d.vehicleId === vehicleId || (d.companyId === companyId && !d.vehicleId));
+/**
+ * Devices the vehicle may take: the company's unassigned devices in stock (not in any vehicle, not
+ * faulty or retired), plus the vehicle's own.
+ */
+export function selectableDevices<
+  T extends { id: string; companyId: string | null; vehicleId: string | null; status?: string | null },
+>(devices: T[], companyId: string, vehicleId: string): T[] {
+  return devices.filter(
+    (d) => d.vehicleId === vehicleId || (d.companyId === companyId && !d.vehicleId && (!d.status || d.status === "in_stock")),
+  );
 }
 
 export type DevicePlan = {

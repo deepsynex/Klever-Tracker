@@ -1,5 +1,6 @@
 "use client";
 
+import { EMPTY_THRESHOLDS, isThresholdEvent, readThreshold, THRESHOLD_EVENTS, validateThresholds, writeThreshold, type Thresholds } from "@/lib/notifications/sensor-thresholds";
 import { useQuery } from "@tanstack/react-query";
 import { BellRing, Check, Mail, MailCheck, Plus, RotateCcw, Trash2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -280,12 +281,20 @@ type Form = {
   notifyEmail: boolean;
   notifyPush: boolean;
   recipients: RecipientRow[];
+  /** The sensor alerts' thresholds (°C, and volts for the battery). */
+  thresholds: Thresholds;
 };
 
 /** A row's form: its alerts, and the settings and recipients of its first rule (saving applies them to all). */
-function initialForm(row: RuleRow | null): Form {
+function initialForm(row: RuleRow | null, codeOf: (eventTypeId: string) => string | undefined): Form {
   const r = row?.rules[0];
+  const thresholds = { ...EMPTY_THRESHOLDS };
+  for (const rule of row?.rules ?? []) {
+    const code = codeOf(rule.eventTypeId);
+    if (isThresholdEvent(code)) thresholds[code] = readThreshold(code, rule.parameters);
+  }
   return {
+    thresholds,
     eventTypeIds: row ? rowAlerts(row) : [],
     scope: row?.vehicleId ? "vehicle" : row?.vehicleGroupId ? "group" : "all",
     vehicleId: row?.vehicleId ?? "",
@@ -322,7 +331,8 @@ function RuleSheet({
   const tc = useTranslations("masters.common");
   const lookups = useVmLookups();
   const { run, refresh, failInto } = useVmMutations();
-  const [initial] = useState(() => initialForm(row));
+  const codeOf = (id: string) => eventTypes.find((e) => e.id === id)?.code;
+  const [initial] = useState(() => initialForm(row, codeOf));
   const [form, setForm] = useState<Form>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
@@ -346,6 +356,8 @@ function RuleSheet({
   const validate = (): Record<string, string> => {
     const found: Record<string, string> = {};
     if (form.eventTypeIds.length === 0) found.eventTypeIds = "required";
+    const thresholdErrors = validateThresholds(form.eventTypeIds.map((id) => codeOf(id) ?? ""), form.thresholds);
+    for (const [key, code] of Object.entries(thresholdErrors)) found[key] = `server:${t(`thresholds.errors.${code}`)}`;
     if (form.scope === "vehicle" && !form.vehicleId) found.vehicleId = "required";
     else if (form.scope === "group" && !form.vehicleGroupId) found.vehicleGroupId = "required";
     else if (rows.some((other) => other.key !== row?.key && other.key === targetKey(formTarget))) {
@@ -379,6 +391,11 @@ function RuleSheet({
         notifyPush: form.notifyPush,
         minRepeatIntervalMinutes: form.repeatMinutes.trim() ? Number(form.repeatMinutes) : null,
       };
+      // Only the sensor alerts carry a threshold; other rules' parameters are left as they are.
+      const paramsFor = (eventTypeId: string, previous: string | null | undefined) => {
+        const code = codeOf(eventTypeId);
+        return isThresholdEvent(code) ? { parameters: writeThreshold(code, form.thresholds[code], previous) } : {};
+      };
       const createRecipient = createRecipientMutation(ccSupported);
       const syncRecipients = async (alertRuleId: string, saved: AlertRule["recipients"]) => {
         const plan = planRecipients(saved, form.recipients);
@@ -390,11 +407,11 @@ function RuleSheet({
       const plan = planRowSave(row?.rules ?? [], form.eventTypeIds);
       // One at a time, so a failure part-way leaves a clear state (the list refreshes either way).
       for (const rule of plan.update) {
-        await run(UPDATE_ALERT_RULE, { id: rule.id, ...vars, eventTypeId: rule.eventTypeId, name: ruleName(rule.eventTypeId) }, { previous: rule as unknown as Record<string, unknown> });
+        await run(UPDATE_ALERT_RULE, { id: rule.id, ...vars, ...paramsFor(rule.eventTypeId, rule.parameters), eventTypeId: rule.eventTypeId, name: ruleName(rule.eventTypeId) }, { previous: rule as unknown as Record<string, unknown> });
         await syncRecipients(rule.id, rule.recipients);
       }
       for (const eventTypeId of plan.create) {
-        const { createAlertRule } = await run<{ createAlertRule: { id: string } }>(CREATE_ALERT_RULE, { companyId, ...vars, eventTypeId, name: ruleName(eventTypeId) });
+        const { createAlertRule } = await run<{ createAlertRule: { id: string } }>(CREATE_ALERT_RULE, { companyId, ...vars, ...paramsFor(eventTypeId, null), eventTypeId, name: ruleName(eventTypeId) });
         await syncRecipients(createAlertRule.id, []);
       }
       for (const id of plan.remove) await run(DELETE_ALERT_RULE, { id });
@@ -482,6 +499,11 @@ function RuleSheet({
               />
             </Field>
           </div>
+          {THRESHOLD_EVENTS.filter((code) => form.eventTypeIds.some((id) => codeOf(id) === code)).map((code) => (
+            <Field key={code} id={`nr-threshold-${code}`} label={`${t(`thresholds.${code}`)} *`} hint={t(`thresholds.${code}Hint`)} error={errors[`threshold-${code}`]}>
+              <Input id={`nr-threshold-${code}`} inputMode="decimal" dir="ltr" value={form.thresholds[code]} onChange={(e) => set("thresholds", { ...form.thresholds, [code]: e.target.value })} />
+            </Field>
+          ))}
           <Field id="nr-repeat" label={t("repeat")} hint={t("repeatHint")} error={errors.repeatMinutes}>
             <Input id="nr-repeat" inputMode="numeric" dir="ltr" value={form.repeatMinutes} onChange={(e) => set("repeatMinutes", e.target.value.replace(/[^\d]/g, ""))} />
           </Field>

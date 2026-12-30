@@ -298,6 +298,26 @@ export async function mockFetch(rawBody: string, token?: string) {
     });
   }
 
+  // Device change log (append-only; the backend writes it)
+  if (/\bdeviceChangeLogs\b/.test(query)) {
+    const rows = [
+      { id: "1", vehicleId: "1", fieldChanged: "device_installed", oldValue: null, newValue: "354002394920951", changedBy: "1", changedAt: "2026-12-01 06:00:00" },
+      { id: "2", vehicleId: "1", fieldChanged: "device_removed", oldValue: "354002394920951", newValue: null, changedBy: "1", changedAt: "2026-12-20 06:00:00" },
+      { id: "3", vehicleId: "2", fieldChanged: "device_installed", oldValue: null, newValue: "354002394920951", changedBy: "1", changedAt: "2026-12-20 06:00:00" },
+      { id: "4", vehicleId: "2", fieldChanged: "sim_installed", oldValue: null, newValue: "8997101234567890123", changedBy: null, changedAt: "2026-12-20 06:05:00" },
+    ].filter((r) => {
+      // The API's exact-match IMEI / ICCID filter (DL2).
+      const imei = typeof vars.imei === "string" ? vars.imei : "";
+      return !imei || r.oldValue === imei || r.newValue === imei;
+    });
+    return json(200, {
+      data: {
+        deviceChangeLogs: { data: rows, paginatorInfo: { total: rows.length, lastPage: 1 } },
+        users: { data: [{ id: "1", name: "Demo Admin", username: "admin" }] },
+      },
+    });
+  }
+
   // Alert events query
   if (/\balertEvents\b/.test(query)) {
     return json(200, {
