@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { emptyReading, inspectionInput, suggestedCodes, validateHeader, validateReading } from "./inspection";
+import {
+  emptyReading,
+  inspectionInput,
+  suggestedCodes,
+  validateHeader,
+  validateReading,
+  withNewTyreTread,
+} from "./inspection";
 
 const header = { vehicleId: "16", date: "2026-11-19", time: "10:00", odometerKm: "13000", remarks: "" };
 const ctx = { lastOdometerKm: 12_500, nowUtc: "2026-11-19 08:00:00", atUtc: "2026-11-19 06:00:00" };
@@ -123,5 +130,23 @@ describe("save payload", () => {
         },
       ],
     });
+  });
+});
+
+describe("withNewTyreTread (workbook: a New Tyre takes Product Master's tread depth)", () => {
+  it("fills blank grooves with the product's new tread when the tyre is marked new", () => {
+    const r = withNewTyreTread({ ...emptyReading(125), tyreCondition: "new" }, 14.5);
+    expect([r.outer, r.center, r.inner]).toEqual(["14.5", "14.5", "14.5"]);
+    expect(validateReading({ ...r, actualPressurePsi: "120" })).toEqual({});
+  });
+  it("keeps grooves already typed", () => {
+    const r = withNewTyreTread({ ...emptyReading(), tyreCondition: "new", center: "14" }, 14.5);
+    expect([r.outer, r.center, r.inner]).toEqual(["14.5", "14", "14.5"]);
+  });
+  it("changes nothing for other conditions or without a known depth", () => {
+    const running = { ...emptyReading(), tyreCondition: "running" as const };
+    expect(withNewTyreTread(running, 14.5)).toBe(running);
+    const fresh = { ...emptyReading(), tyreCondition: "new" as const };
+    expect(withNewTyreTread(fresh, null)).toBe(fresh);
   });
 });

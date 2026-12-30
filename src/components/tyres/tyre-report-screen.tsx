@@ -2,7 +2,7 @@
 
 import { Printer } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { FormSection, PageHeader, StatusBadge } from "@/components/masters/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { formatInCompanyTz, useCompanyTimeZone } from "@/lib/company-time";
 import { positionProduct } from "@/lib/graphql/tyre-inspections";
+import { inspectionHistory } from "@/lib/tyres/report-history";
 import { readReportVehicle, writeReportVehicle } from "@/lib/tyres/report-selection";
 import { sizeOriginalTread, tyreMetrics } from "@/lib/tyres/metrics";
 import { sinceInspection, whereNow, type SinceInspection } from "@/lib/tyres/report-changes";
@@ -92,9 +93,26 @@ export function TyreReportScreen() {
   const config = (axles.data ?? []).find((a) => a.id === v?.axleConfigurationId) ?? null;
   const customerName = (id: string | null) =>
     (customers.data?.customers?.data ?? []).find((c) => c.id === id)?.name ?? "—";
-  const vehicleList = (vehicles.data?.vehicles?.data ?? [])
+  const allVehicles = (vehicles.data?.vehicles?.data ?? [])
     .filter((x) => lookups.inScope(x.companyId))
     .sort((a, b) => a.plateNo.localeCompare(b.plateNo));
+  const listed = allVehicles.find((x) => x.id === vehicleId) ?? null;
+  // Customer first, then one of its vehicles (the workbook's Customer and Reg. No. pickers).
+  const [customerPick, setCustomerPick] = useState<string | null>(null);
+  const customerId = customerPick ?? listed?.customerId ?? "";
+  const vehicleList = customerId ? allVehicles.filter((x) => x.customerId === customerId) : allVehicles;
+  const customerList = [...(customers.data?.customers?.data ?? [])]
+    .filter((c) => lookups.inScope(c.companyId) && allVehicles.some((x) => x.customerId === c.id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const customer = (customers.data?.customers?.data ?? []).find((c) => c.id === (v?.customerId ?? customerId)) ?? null;
+  const history = useMemo(
+    () =>
+      inspectionHistory(
+        inspections.data ?? [],
+        [...(v?.tyrePositions ?? [])].sort((a, b) => a.sortOrder - b.sortOrder).map((p) => p.code),
+      ),
+    [inspections.data, v],
+  );
 
   // Tyre changes made on the axle drawing after the inspection: removals now; moves once the API logs them.
   const axleApi = useAxleApi();
@@ -198,6 +216,20 @@ export function TyreReportScreen() {
         [t("facts.inspected"), latest ? formatInCompanyTz(latest.inspectedAt, zone, "dd-MM-yyyy HH:mm") : "—"],
         [t("facts.inspector"), latest?.inspector?.name ?? "—"],
         [t("facts.tyres"), t("facts.fittedOf", { n: rows.length, total: v.tyrePositions.length })],
+        [t("facts.make"), [listed?.brand, listed?.model].filter(Boolean).join(" ") || "—"],
+        [t("facts.year"), listed?.year != null ? String(listed.year) : "—"],
+        [t("facts.driverContact"), listed?.contactMobile || "—"],
+      ]
+    : [];
+  /** The customer's details (the workbook's report header: address, emirate, country, contact). */
+  const customerFacts: Array<[string, string]> = customer
+    ? [
+        [t("customerBox.address"), [customer.address, customer.area].filter(Boolean).join(", ") || "—"],
+        [t("customerBox.emirate"), customer.emirate || "—"],
+        [t("customerBox.country"), customer.country || "—"],
+        [t("customerBox.contact"), customer.contactName || "—"],
+        [t("customerBox.phone"), customer.contactPhone || "—"],
+        [t("customerBox.email"), customer.email || "—"],
       ]
     : [];
 
@@ -216,6 +248,25 @@ export function TyreReportScreen() {
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:w-1/2 print:hidden">
+        <Field id="rp-customer" label={t("pickCustomer")}>
+          <Select
+            id="rp-customer"
+            value={customerId}
+            onChange={(e) => {
+              const id = e.target.value;
+              setCustomerPick(id);
+              // A vehicle of another customer is no longer offered: clear it.
+              if (listed && id && listed.customerId !== id) pickVehicle("");
+            }}
+          >
+            <option value="">{t("allCustomers")}</option>
+            {customerList.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field id="rp-vehicle" label={t("pick")}>
           <Select id="rp-vehicle" value={vehicleId} onChange={(e) => pickVehicle(e.target.value)}>
             <option value="">{tc("choose")}</option>
@@ -258,6 +309,22 @@ export function TyreReportScreen() {
               </div>
             ))}
           </dl>
+
+          {customerFacts.length ? (
+            <section className="grid gap-2 break-inside-avoid" aria-labelledby="rp-customer-box">
+              <h3 id="rp-customer-box" className="text-sm font-semibold">
+                {t("customerBox.title")}
+              </h3>
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
+                {customerFacts.map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-border/70 bg-surface px-3 py-2">
+                    <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
+                    <dd className="text-sm font-semibold break-words">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
 
           {/* Condition summary: counts with labels (never colour alone). */}
           <section className="grid gap-3 sm:grid-cols-3 break-inside-avoid">
@@ -536,6 +603,56 @@ export function TyreReportScreen() {
               </ul>
             </section>
           ) : null}
+
+          <FormSection
+            title={t("history.title")}
+            description={history.length ? t("history.hint") : t("history.none")}
+            columns={1}
+          >
+            {history.length ? (
+              <div className="overflow-x-auto rounded-xl border border-border/70">
+                <table className="w-full min-w-max text-sm print:min-w-0 print:text-[10px]">
+                  <thead className="bg-surface-2 text-xs text-muted-foreground">
+                    <tr>
+                      {["date", "position", "serial", "tread", "pressure", "wear", "tyreCondition", "remarks"].map(
+                        (c) => (
+                          <th key={c} className="px-2 py-2 text-start font-semibold">
+                            {t(`history.${c}`)}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.map((h) => (
+                      <tr key={h.key} className="border-t border-border/50">
+                        <td className="px-2 py-1.5 whitespace-nowrap">
+                          {formatInCompanyTz(h.inspectedAt, zone, "dd-MM-yyyy")}
+                        </td>
+                        <td className="px-2 py-1.5 font-mono text-xs font-semibold" dir="ltr">
+                          {h.positionCode}
+                        </td>
+                        <td className="px-2 py-1.5 font-mono text-xs" dir="ltr">
+                          {h.serialNo ?? "—"}
+                        </td>
+                        {[h.tread, h.pressure, h.wear].map((c, i) => (
+                          <td key={i} className="px-2 py-1.5">
+                            {c ? <StatusBadge tone={conditionTone(c)}>{condition(c)}</StatusBadge> : "—"}
+                          </td>
+                        ))}
+                        <td className="px-2 py-1.5">
+                          {h.tyreCondition && t.has(`tyreCondition.${h.tyreCondition}`)
+                            ? t(`tyreCondition.${h.tyreCondition}`)
+                            : (h.tyreCondition ?? "—")}
+                        </td>
+                        <td className="max-w-64 px-2 py-1.5 whitespace-normal">{h.remarks ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </FormSection>
         </article>
       ) : vehicleId && vehicle.isPending ? (
         <div className="h-64 animate-pulse rounded-2xl bg-surface-2" />

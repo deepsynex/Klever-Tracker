@@ -81,6 +81,17 @@ export function validateReading(r: Reading): Errors {
 }
 
 /**
+ * A tyre marked "New": as on the workbook's forms (which take a new tyre's tread from Product Master
+ * instead of asking), every groove left blank starts at the product's new tread depth. Grooves
+ * already typed are kept, and nothing changes without a known depth or for another condition.
+ */
+export function withNewTyreTread(r: Reading, originalTreadMm: number | null | undefined): Reading {
+  if (r.tyreCondition !== "new" || typeof originalTreadMm !== "number" || !Number.isFinite(originalTreadMm)) return r;
+  const fill = (v: string) => (blank(v) ? String(originalTreadMm) : v);
+  return { ...r, outer: fill(r.outer), center: fill(r.center), inner: fill(r.inner) };
+}
+
+/**
  * Recommendation codes the conditions call for (the four defaults): wrong pressure → correct
  * pressure; uneven shoulder wear → check alignment; tread at replacement depth → retread; uneven
  * centre / shoulder wear → rotate. The inspector can untick any of them.

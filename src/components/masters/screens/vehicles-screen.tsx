@@ -50,16 +50,13 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   CREATE_DOCUMENT,
   CREATE_FUEL_TANK,
-  CREATE_SENSOR,
   CREATE_VEHICLE,
   DELETE_DOCUMENT,
   DELETE_FUEL_TANK,
-  DELETE_SENSOR,
   DELETE_VEHICLE,
   LOOKUP_OPS,
   UPDATE_DOCUMENT,
   UPDATE_FUEL_TANK,
-  UPDATE_SENSOR,
   UPDATE_VEHICLE,
   VEHICLE_CHILDREN,
   VEHICLE_DOCUMENTABLE_TYPE,
@@ -71,7 +68,7 @@ import {
 import { DOCUMENT_TYPES } from "@/lib/vehicle-management/helpers";
 import { isMaintenanceDue, lastServiceOdometers } from "@/lib/vehicle-management/maintenance-due";
 import { useErrorText, useVmLookups, useVmMutations, useVmQuery } from "@/lib/vehicle-management/use-vm";
-import { validateDocumentRow, validateLookupName, validateSensorRow, validateTankRow } from "@/lib/vehicle-management/validation";
+import { validateDocumentRow, validateLookupName, validateTankRow } from "@/lib/vehicle-management/validation";
 import {
   emptyVehicleForm,
   FUEL_TYPES,
@@ -82,6 +79,7 @@ import {
   type VehicleFormValues,
 } from "@/lib/vehicle-management/vehicle-form";
 import { gqlRequest } from "@/lib/graphql/client";
+import { VehicleSensorsTab } from "@/components/masters/vehicle-sensors-tab";
 import { GET_LATEST_POSITIONS_WITH_READINGS, type LatestPositionsWithReadingsResult } from "@/lib/graphql/operations";
 import { formatEngineTime, latestReadings } from "@/lib/telemetry/device-readings";
 import { cn } from "@/lib/utils";
@@ -1185,38 +1183,11 @@ function VehicleChildren({ vehicleId, tab }: { vehicleId: string; tab: Exclude<T
   }
 
   if (tab === "sensors") {
-    const sensorFields: ChildField[] = [
-      {
-        key: "sensorType",
-        label: t("sensor.type"),
-        type: "select",
-        required: true,
-        createOnly: true,
-        options: ["analog_input", "digital_input", "temperature", "ble_temperature_humidity"].map((s) => ({
-          value: s,
-          label: t(`sensorTypes.${s}`),
-        })),
-      },
-      { key: "label", label: t("sensor.label"), type: "text" },
-      { key: "ioIndex", label: t("sensor.ioIndex"), type: "int" },
-      { key: "maxVoltage", label: t("sensor.maxVoltage"), type: "number", visible: (d) => (d.sensorType ?? "") === "analog_input" },
-      { key: "lowLimit", label: t("sensor.lowLimit"), type: "number", visible: (d) => (d.sensorType ?? "").includes("temperature") },
-      { key: "highLimit", label: t("sensor.highLimit"), type: "number", visible: (d) => (d.sensorType ?? "").includes("temperature") },
-      { key: "sortOrder", label: t("sensor.sortOrder"), type: "int", omitIfEmpty: true },
-    ];
-    const sensors = data.vehicleSensors.data.filter((s) => s.vehicleId === vehicleId).sort((a, b) => a.sortOrder - b.sortOrder);
+    // Detected from what the vehicle's tracker reports; read-only (no adding or editing sensors).
     return (
-      <ChildRowsEditor
-        title={t("tabs.sensors")}
-        rows={sensors}
-        fields={sensorFields}
-        newRow={{ sensorType: "analog_input", sortOrder: String((sensors.at(-1)?.sortOrder ?? 0) + 1) }}
-        createVariables={{ vehicleId }}
-        ops={{ create: CREATE_SENSOR, update: UPDATE_SENSOR, remove: DELETE_SENSOR }}
-        readOnly={!lookups.allow("other", "edit")}
-        validate={validateSensorRow}
-        addLabel={t("sensor.add")}
-        emptyText={t("sensor.empty")}
+      <VehicleSensorsTab
+        vehicleId={vehicleId}
+        saved={data.vehicleSensors.data.filter((s) => s.vehicleId === vehicleId).sort((a, b) => a.sortOrder - b.sortOrder)}
       />
     );
   }

@@ -32,6 +32,8 @@ export type AlertRule = {
   emailSubject: string | null;
   emailMessage: string | null;
   minRepeatIntervalMinutes: number | null;
+  /** JSON: the sensor alerts' thresholds (max_temperature_c, min_temperature_c, min_voltage_mv). */
+  parameters?: string | null;
   recipients: AlertRuleRecipient[];
   createdAt?: string | null;
   updatedAt?: string | null;
@@ -54,6 +56,7 @@ const RULE_FIELDS = `
   emailSubject
   emailMessage
   minRepeatIntervalMinutes
+  parameters
 `;
 
 /** The rules, with or without the recipients' isCc (only ask for it once the schema has it). */
@@ -112,6 +115,7 @@ const RULE_ARGS = `
   $emailSubject: String
   $emailMessage: String
   $minRepeatIntervalMinutes: Int
+  $parameters: String
 `;
 const RULE_PASS = `
   eventTypeId: $eventTypeId
@@ -126,6 +130,7 @@ const RULE_PASS = `
   emailSubject: $emailSubject
   emailMessage: $emailMessage
   minRepeatIntervalMinutes: $minRepeatIntervalMinutes
+  parameters: $parameters
 `;
 
 export const CREATE_ALERT_RULE = /* GraphQL */ `

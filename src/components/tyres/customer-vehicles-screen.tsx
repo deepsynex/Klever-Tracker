@@ -2,7 +2,7 @@
 
 import { ArrowRight, CircleCheck, Plus, RotateCcw, Route, Settings2, Truck, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDelete } from "@/components/masters/confirm-delete";
 import { DataTable } from "@/components/masters/data-table";
@@ -22,14 +22,18 @@ import { gqlRequest } from "@/lib/graphql/client";
 import {
   CREATE_CUSTOMER_VEHICLE,
   SET_VEHICLE_AXLE_TYRE_SIZES,
+  SET_VEHICLE_DRIVER_NAME,
   SET_VEHICLE_TYRE_POSITION_PRODUCTS,
+  SET_VEHICLE_TYRE_POSITION_SERIALS,
   SET_VEHICLE_TYRE_POSITION_SIZES,
   SET_VEHICLE_TYRE_RUNNING_KM,
   TYRE_NAMED_OPS,
   UPDATE_CUSTOMER_VEHICLE,
   VEHICLE_APPLICATIONS,
+  VEHICLE_DRIVER_NAME,
   VEHICLE_TYRE_POSITIONS,
   type CustomerVehicle,
+  type VehicleDriverNameResult,
   type VehicleTyrePositionsResult,
 } from "@/lib/graphql/tyres";
 import { DELETE_VEHICLE, LOOKUP_OPS } from "@/lib/graphql/vehicle-management";
@@ -43,7 +47,8 @@ import {
   useTyreRunningKm,
 } from "@/lib/tyres/use-tyres";
 import { writeInspectVehicle } from "@/lib/tyres/inspect-selection";
-import { validateCustomerVehicle, validatePrices, validateRunningKm } from "@/lib/tyres/validation";
+import { validateCustomerVehicle, validatePrices, validateRunningKm, validateSerials } from "@/lib/tyres/validation";
+import { takeVehicleHandoff, type VehicleHandoff } from "@/lib/tyres/vehicle-handoff";
 import { intOrNull, numberOrNull, numText, textOrNull } from "@/lib/vehicle-management/helpers";
 import { useErrorText, useVmLookups, useVmMutations, VM_KEY } from "@/lib/vehicle-management/use-vm";
 import { validateLookupName } from "@/lib/vehicle-management/validation";
@@ -62,6 +67,11 @@ const FIELDS = [
   "photoPath",
   "status",
   "spareTyreCount",
+  "brand",
+  "model",
+  "year",
+  "odometerKm",
+  "contactMobile",
 ] as const;
 type VehicleForm = Record<(typeof FIELDS)[number], string>;
 
@@ -78,9 +88,17 @@ function toForm(v: CustomerVehicle | null, customerId = ""): VehicleForm {
       photoPath: "",
       status: "active",
       spareTyreCount: "1",
+      brand: "",
+      model: "",
+      year: "",
+      odometerKm: "",
+      contactMobile: "",
     };
   return Object.fromEntries(
-    FIELDS.map((k) => [k, k === "dailyAvgRunningKm" ? numText(v.dailyAvgRunningKm) : String(v[k] ?? "")]),
+    FIELDS.map((k) => [
+      k,
+      k === "dailyAvgRunningKm" || k === "odometerKm" || k === "year" ? numText(v[k] ?? null) : String(v[k] ?? ""),
+    ]),
   ) as VehicleForm;
 }
 
@@ -97,6 +115,11 @@ function toVariables(form: VehicleForm): Record<string, unknown> {
     photoPath: textOrNull(form.photoPath),
     status: form.status,
     spareTyreCount: intOrNull(form.spareTyreCount),
+    brand: textOrNull(form.brand),
+    model: textOrNull(form.model),
+    year: intOrNull(form.year),
+    odometerKm: numberOrNull(form.odometerKm),
+    contactMobile: textOrNull(form.contactMobile),
   };
 }
 
@@ -124,6 +147,12 @@ export function CustomerVehiclesScreen() {
   // The vehicle whose axle configuration is open (clicked in the table).
   const [axleOf, setAxleOf] = useState<CustomerVehicle | null>(null);
   const [managingAxles, setManagingAxles] = useState(false);
+  // A vehicle to open, handed over from the Tyres home actions (taken once, opened when the list is in).
+  const [handoff, setHandoff] = useState<VehicleHandoff | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hand-off from browser storage
+    setHandoff(takeVehicleHandoff());
+  }, []);
 
   const customerList = useMemo(
     () =>
@@ -142,6 +171,15 @@ export function CustomerVehiclesScreen() {
         .sort((a, b) => a.plateNo.localeCompare(b.plateNo)),
     [list.data, lookups],
   );
+  useEffect(() => {
+    if (!handoff || !list.data) return;
+    const v = allRows.find((x) => x.id === handoff.vehicleId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the handed-over vehicle once
+    setHandoff(null);
+    if (!v) return;
+    if (handoff.open === "axle" && v.axleConfigurationId) setAxleOf(v);
+    else setEditing(v);
+  }, [handoff, list.data, allRows]);
   const rows = allRows.filter(
     (v) =>
       (!customerFilter || v.customerId === customerFilter) &&
@@ -407,7 +445,7 @@ function CustomerVehicleSheet({
   const savedPositions = useQuery({
     queryKey: [VM_KEY, "vehicleTyres", vehicle?.id],
     queryFn: () => gqlRequest<VehicleTyrePositionsResult>(VEHICLE_TYRE_POSITIONS, { id: vehicle!.id }),
-    enabled: Boolean(vehicle) && (axleApi.perTyreSizes || axleApi.positionProducts),
+    enabled: Boolean(vehicle) && (axleApi.perTyreSizes || axleApi.positionProducts || axleApi.serials),
   });
   const savedTyreSizes: Record<string, string> = Object.fromEntries(
     (savedPositions.data?.vehicle?.tyrePositions ?? []).map((p) => [p.code, p.tyreSizeId ?? ""]),
@@ -425,13 +463,27 @@ function CustomerVehicleSheet({
     return price == null ? "" : String(price);
   };
   const priceOf = (code: string) => priceEdits[code] ?? savedPrice(code);
+  // Each tyre's serial number (once the backend keeps it, TW2): typed here over the saved ones.
+  const [serialEdits, setSerialEdits] = useState<Record<string, string>>({});
+  const savedSerial = (code: string) => savedPosition.get(code)?.tyre?.serialNo ?? "";
+  const serialOf = (code: string) => serialEdits[code] ?? savedSerial(code);
+  // The driver's name (once the backend keeps it, TW3).
+  const savedDriver = useQuery({
+    queryKey: [VM_KEY, "vehicleDriverName", vehicle?.id],
+    queryFn: () => gqlRequest<VehicleDriverNameResult>(VEHICLE_DRIVER_NAME, { id: vehicle!.id }),
+    enabled: Boolean(vehicle) && axleApi.driverName,
+  });
+  const [driverEdit, setDriverEdit] = useState<string | null>(null);
+  const driverName = driverEdit ?? savedDriver.data?.vehicle?.driverName ?? "";
   const guard = useDiscardGuard(
     isDirty(form, saved) ||
       isDirty(axleSizes, savedSizes) ||
       Object.keys(tyreEdits).length > 0 ||
       Object.keys(kmEdits).length > 0 ||
       Object.keys(productEdits).length > 0 ||
-      Object.keys(priceEdits).length > 0,
+      Object.keys(priceEdits).length > 0 ||
+      Object.keys(serialEdits).length > 0 ||
+      driverEdit !== null,
     onClose,
   );
   const masters = useTyreMasters();
@@ -504,8 +556,11 @@ function CustomerVehicleSheet({
 
   const set = (key: keyof VehicleForm, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
-  /** A new vehicle with an axle layout can go straight to its first inspection. */
-  const canInspect = !vehicle && Boolean(form.axleConfigurationId) && lookups.allow("tyres", "add");
+  /**
+   * A vehicle with an axle layout can go straight to an inspection: for tyres just fitted, the
+   * workbook's Add New Test Data (pressure and photo, condition New).
+   */
+  const canInspect = Boolean(form.axleConfigurationId) && lookups.allow("tyres", "add");
 
   /** Saves the vehicle; with `inspect`, then opens New inspection with it picked. */
   const save = async ({ inspect = false }: { inspect?: boolean } = {}) => {
@@ -513,6 +568,7 @@ function CustomerVehicleSheet({
       ...validateCustomerVehicle(form, otherPlates),
       ...validateRunningKm(Object.fromEntries(allTyres.map((x) => [x.code, kmOf(x.code)]))),
       ...validatePrices(Object.fromEntries(allTyres.map((x) => [x.code, priceOf(x.code)]))),
+      ...(axleApi.serials ? validateSerials(Object.fromEntries(allTyres.map((x) => [x.code, serialOf(x.code)]))) : {}),
     };
     setErrors(found);
     if (Object.keys(found).length) {
@@ -581,6 +637,19 @@ function CustomerVehicleSheet({
             })),
           });
         }
+        // Serial numbers, once the backend keeps them (TW2): only the tyres changed here.
+        const serialChanged = allTyres.filter(
+          (x) => x.code in serialEdits && serialEdits[x.code].trim() !== savedSerial(x.code),
+        );
+        if (axleApi.serials && serialChanged.length) {
+          await run(SET_VEHICLE_TYRE_POSITION_SERIALS, {
+            vehicleId: id,
+            tyres: serialChanged.map((x) => ({ positionCode: x.code, serialNo: textOrNull(serialEdits[x.code]) })),
+          });
+        }
+      }
+      if (id && axleApi.driverName && driverEdit !== null) {
+        await run(SET_VEHICLE_DRIVER_NAME, { id, driverName: textOrNull(driverEdit) });
       }
       setSaved(form);
       await refresh();
@@ -632,16 +701,14 @@ function CustomerVehicleSheet({
           <Button variant={vehicle ? "primary" : "secondary"} onClick={() => void save()} disabled={pending}>
             {pending ? tc("saving") : tc("save")}
           </Button>
-          {!vehicle ? (
-            <Button
-              onClick={() => void save({ inspect: true })}
-              disabled={pending || !canInspect}
-              title={form.axleConfigurationId ? undefined : t("saveInspectHint")}
-            >
-              {t("saveInspect")}
-              <ArrowRight className="rtl:rotate-180" />
-            </Button>
-          ) : null}
+          <Button
+            onClick={() => void save({ inspect: true })}
+            disabled={pending || !canInspect}
+            title={form.axleConfigurationId ? undefined : t("saveInspectHint")}
+          >
+            {t("saveInspect")}
+            <ArrowRight className="rtl:rotate-180" />
+          </Button>
         </>
       }
     >
@@ -710,6 +777,23 @@ function CustomerVehicleSheet({
               <option value="inactive">{tc("statuses.inactive")}</option>
             </Select>
           </Field>
+          {text("brand", t("f.make"))}
+          {text("model", t("f.model"))}
+          {text("year", t("f.year"), { type: "number" })}
+          {text("odometerKm", t("f.odometer"), { type: "number", hint: t("f.odometerHint") })}
+          <Field
+            id="cv-driverName"
+            label={t("f.driverName")}
+            hint={axleApi.driverName ? undefined : t("f.driverNameSoon")}
+          >
+            <Input
+              id="cv-driverName"
+              value={driverName}
+              disabled={!axleApi.driverName}
+              onChange={(e) => setDriverEdit(e.target.value)}
+            />
+          </Field>
+          {text("contactMobile", t("f.driverContact"), { type: "tel", dir: "ltr" })}
         </FormSection>
 
         <FormSection title={t("sections.usage")} description={t("usageNote")}>
@@ -765,6 +849,7 @@ function CustomerVehicleSheet({
             columns={1}
           >
             {!axleApi.isPending && !axleApi.runningKm ? <Alert tone="info">{t("sizes.runningKmSoon")}</Alert> : null}
+            {!axleApi.isPending && !axleApi.serials ? <Alert tone="info">{t("sizes.serialsSoon")}</Alert> : null}
             {sizeSlots.map((slot) => (
               <fieldset key={slot.axleNo} className="grid gap-3 rounded-xl border border-border/70 p-3">
                 <legend className="px-1 text-xs font-semibold">
@@ -866,7 +951,26 @@ function CustomerVehicleSheet({
                           aria-invalid={errors[`km-${tyre.code}`] ? true : undefined}
                           aria-label={`${t("sizes.runningKm")} · ${tyre.code}`}
                         />
-                        {error ? <p className="col-span-full text-xs text-destructive">{tval(error)}</p> : null}
+                        {axleApi.serials ? (
+                          <Input
+                            id={`cv-serial-${tyre.code}`}
+                            className="col-span-full sm:col-start-2 sm:col-end-4"
+                            dir="ltr"
+                            placeholder={t("sizes.serial")}
+                            value={serialOf(tyre.code)}
+                            onChange={(e) => {
+                              setSerialEdits((x) => ({ ...x, [tyre.code]: e.target.value }));
+                              clearError(`serial-${tyre.code}`);
+                            }}
+                            aria-invalid={errors[`serial-${tyre.code}`] ? true : undefined}
+                            aria-label={`${t("sizes.serial")} · ${tyre.code}`}
+                          />
+                        ) : null}
+                        {error || errors[`serial-${tyre.code}`] ? (
+                          <p className="col-span-full text-xs text-destructive">
+                            {tval(error || errors[`serial-${tyre.code}`])}
+                          </p>
+                        ) : null}
                       </div>
                     );
                   })}

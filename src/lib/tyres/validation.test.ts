@@ -3,6 +3,7 @@ import {
   codeFromTitle,
   validateCustomer,
   validateCustomerVehicle,
+  validateSerials,
   validateRecommendation,
   validateTyreProduct,
   validateTyreSettings,
@@ -113,5 +114,45 @@ describe("validateTyreSettings", () => {
       treadCriticalMm: "treadRange",
       pressureTolerancePct: "percent",
     });
+  });
+});
+
+describe("validateCustomerVehicle: workbook Add Vehicle fields", () => {
+  const base = { customerId: "1", plateNo: "SHJ-1-92252", vehicleTypeId: "1" };
+  it("accepts make, model, year, odometer and driver contact", () => {
+    expect(
+      validateCustomerVehicle(
+        {
+          ...base,
+          brand: "Volvo",
+          model: "440",
+          year: "2008",
+          odometerKm: "1133445",
+          contactMobile: "+971-50 123 4567",
+        },
+        [],
+      ),
+    ).toEqual({});
+  });
+  it("rejects a negative odometer, an out-of-range year and a malformed phone", () => {
+    expect(validateCustomerVehicle({ ...base, odometerKm: "-1", year: "1900", contactMobile: "+971-" }, [])).toEqual({
+      odometerKm: "nonNegative",
+      year: "year",
+      contactMobile: "phone",
+    });
+    expect(validateCustomerVehicle({ ...base, year: "2008.5" }, [])).toEqual({ year: "year" });
+  });
+});
+
+describe("validateSerials", () => {
+  it("allows blanks and distinct serials", () => {
+    expect(validateSerials({ FR: "1248220133", FL: "", D1LO: "C09163832324" })).toEqual({});
+  });
+  it("flags a serial used twice on the vehicle (case and spaces ignored) or elsewhere", () => {
+    expect(validateSerials({ FR: "c0916 3832324", FL: "C09163832324" })).toEqual({ "serial-FL": "duplicateSerial" });
+    expect(validateSerials({ FR: "1255146142" }, ["1255146142"])).toEqual({ "serial-FR": "duplicateSerial" });
+  });
+  it("flags an overlong serial", () => {
+    expect(validateSerials({ FR: "X".repeat(41) })).toEqual({ "serial-FR": "tooLong" });
   });
 });
