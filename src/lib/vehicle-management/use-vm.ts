@@ -4,6 +4,7 @@ import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
+import { WELCOME_EMAIL_FAILED } from "@/lib/account-management/first-admin";
 import { ApiRequestError, gqlRequest, gqlRequestPartial } from "@/lib/graphql/client";
 import { LIST_PAGE_SIZE, mergeTrackedVehicles, VM_LOOKUPS, type VmLookupsResult } from "@/lib/graphql/vehicle-management";
 import { can, useMe, type PermissionAction, type PermissionModule } from "@/lib/permissions";
@@ -78,6 +79,9 @@ export function useVmLookups() {
       inScope,
       companyName: (id: string | null | undefined) => (id ? (companyById.get(id)?.name ?? `#${id}`) : "—"),
       vehicleCompanyId: (vehicleId: string | null | undefined) => (vehicleId ? (vehicleById.get(vehicleId)?.companyId ?? null) : null),
+      /** Whether a vehicle belongs to the chosen company (always true in "all companies"). */
+      vehicleInScope: (vehicleId: string | null | undefined) =>
+        selectedCompanyId === null || (vehicleId ? vehicleById.get(vehicleId)?.companyId === selectedCompanyId : false),
       vehicles: allVehicles.filter((v) => inScope(v.companyId)),
       drivers: allDrivers.filter((d) => inScope(d.companyId)),
       vehicleTypes: allTypes.filter((t) => inScope(t.companyId)),
@@ -121,6 +125,8 @@ export function useErrorText() {
             .filter(Boolean)
             .join(" ");
         }
+        // A6: the welcome email failed; the API's message is safe to show, in the user's language.
+        if (message === WELCOME_EMAIL_FAILED) return te("welcomeEmailFailed");
         return kind === "unknown" && message ? `${te("unknown")} (${message})` : te(kind);
       }
       return te("unknown");

@@ -5,6 +5,7 @@ import { Bike, CarFront, LocateFixed, Timer, Truck, X } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useVmLookups } from "@/lib/vehicle-management/use-vm";
 import dynamic from "next/dynamic";
 import { gqlRequest } from "@/lib/graphql/client";
 import {
@@ -507,7 +508,12 @@ export function LiveTrackingView() {
     refetchInterval: LIVE_REFRESH_MS,
   });
 
-  const vehicles = useMemo(() => vehiclesQuery.data ?? [], [vehiclesQuery.data]);
+  // Platform accounts pick a company in the Search Vehicle panel; the map then shows only its vehicles.
+  const { vehicleInScope } = useVmLookups();
+  const vehicles = useMemo(
+    () => (vehiclesQuery.data ?? []).filter((v) => vehicleInScope(v.id)),
+    [vehiclesQuery.data, vehicleInScope],
+  );
   // As drawn now: moving vehicles glide to each new fix (the lists use the fixes themselves).
   const shown = useGlidingVehicles(vehicles, LIVE_REFRESH_MS);
 

@@ -42,6 +42,7 @@ import { useVmLookups } from "@/lib/vehicle-management/use-vm";
 import { formatInCompanyTz, useCompanyTimeZone } from "@/lib/company-time";
 import { useMapConfig } from "@/lib/map-settings";
 import { cn } from "@/lib/utils";
+import { CompanySelect } from "@/components/masters/company-select";
 
 // MapLibre is only downloaded when the platform uses OpenStreetMap.
 const DetailedOsmMap = dynamic(() => import("./detailed-osm-map").then((m) => m.DetailedOsmMap), {
@@ -539,10 +540,20 @@ export function DetailedTrackingView() {
           </div>
         </div>
 
-        {/* ROW 2: Dropdowns (Vehicle Type, Driver, Status) [NO Company dropdown] + Date/Time pickers + Search & Reset */}
+        {/* ROW 2: Dropdowns (Company for platform accounts, Vehicle Type, Driver, Status) + Date/Time pickers + Search & Reset */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-border/40">
           {/* Left: 3 Filter Selects with Pill Shape matching mockup */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <CompanySelect
+              id="detailed-company"
+              className="flex min-w-[160px] flex-col"
+              labelClassName="mb-0.5 flex items-center gap-1 text-[10px] font-medium text-muted-foreground"
+              selectClassName="h-9 rounded-full ps-3 pe-2.5 text-xs font-semibold shadow-2xs"
+              onChange={() => {
+                setTypeFilter("all");
+                setDriverFilter("all");
+              }}
+            />
             {/* Vehicle Type */}
             <div className="flex flex-col">
               <label className="text-[10px] font-medium text-muted-foreground mb-0.5">Vehicle Type</label>

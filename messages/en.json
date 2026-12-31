@@ -116,7 +116,8 @@
     "network": "We couldn't reach the tracking server. Check your connection and try again.",
     "unknown": "Something went wrong. Try again.",
     "invalid_input": "Check the highlighted fields and try again.",
-    "reset_failed": "This reset link is invalid or has expired. Reset links work once and expire after 60 minutes."
+    "reset_failed": "This reset link is invalid or has expired. Reset links work once and expire after 60 minutes.",
+    "welcomeEmailFailed": "The welcome email could not be sent. Please check the mail settings and try again."
   },
   "auth": {
     "tagline": "Live tracking, alerts and reports for your fleet.",
@@ -273,12 +274,10 @@
     "subtitle": "Track vehicle route playback, speed telemetry, and trip events over time.",
     "filters": {
       "title": "Tracking Parameters",
-      "vehicle": "Vehicle or device",
-      "vehiclesGroup": "Vehicles",
-      "devicesGroup": "Devices (IMEI)",
+      "vehicle": "Vehicle",
       "loadingTargets": "Loading vehicles…",
-      "noTargetsTitle": "No vehicles or devices yet.",
-      "noTargetsBody": "Your company has no vehicles or tracking devices, so there is no history to show. Ask an administrator to add a vehicle and assign a device to it.",
+      "noTargetsTitle": "No vehicles yet.",
+      "noTargetsBody": "Your company has no vehicles, so there is no history to show. Ask an administrator to add a vehicle and assign a device to it.",
       "fromDate": "From Date",
       "fromTime": "From Time",
       "toDate": "To Date",
@@ -292,7 +291,8 @@
       "quickRanges": "Quick Ranges",
       "today": "Today",
       "yesterday": "Yesterday",
-      "last7Days": "Last 7 Days"
+      "last7Days": "Last 7 Days",
+      "trackHint": "Pick a vehicle and dates, then click Track Vehicle to see the route."
     },
     "stats": {
       "totalDistance": "Total Distance",
@@ -1118,7 +1118,8 @@
         "label": "Company",
         "all": "All companies (view only)",
         "platformHint": "You’re signed in as platform staff and can see every company.",
-        "viewOnly": "You’re viewing all companies. Choose a company above to add or change records."
+        "viewOnly": "You’re viewing all companies. Choose a company above to add or change records.",
+        "allShort": "All companies"
       },
       "geofences": {
         "title": "Geofences",
@@ -1495,12 +1496,16 @@
         },
         "firstAdmin": {
           "title": "First admin user",
-          "description": "We'll create this user as the company's admin and email them a welcome with a link to set their own password (valid for 7 days).",
+          "description": "We'll create this user as the company's admin and email them “Your company account has been created”, with a link to set their own password (valid for 7 days).",
           "name": "Full name",
           "email": "Email",
           "username": "Username",
           "usernameHint": "What they sign in with. Their email works too.",
-          "emailSent": "Welcome email sent to {email}, with a link to set their password."
+          "emailSent": "Welcome email sent to {email}, with a link to set their password.",
+          "emailFailed": "Company and admin created, but the welcome email to {email} wasn't sent.",
+          "resend": "Resend welcome email",
+          "resendHint": "Each resend sends a new set-password link, valid for 7 days. Any earlier link stops working.",
+          "notFound": "Couldn't find the user {email}. Resend the welcome email from Users."
         }
       },
       "users": {

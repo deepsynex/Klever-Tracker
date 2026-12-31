@@ -23,3 +23,21 @@ export function validateFirstAdmin(v: FirstAdmin, users: Array<{ email?: string 
   else if (users.some((u) => same(u.username, v.adminUsername))) errors.adminUsername = "duplicateUsername";
   return errors;
 }
+
+/** The API's message when the welcome email can't be sent (A6). Safe to show; the app shows its own translation. */
+export const WELCOME_EMAIL_FAILED = "The welcome email could not be sent. Please check the mail settings and try again.";
+
+/**
+ * What createCompany says about the first admin's welcome email (A6): "sent", "failed", or "unknown"
+ * (no email was tried, or the API doesn't return `welcomeEmailSent` yet).
+ */
+export function welcomeEmailOutcome(res: { welcomeEmailSent?: boolean | null }): "sent" | "failed" | "unknown" {
+  if (res.welcomeEmailSent === true) return "sent";
+  if (res.welcomeEmailSent === false) return "failed";
+  return "unknown";
+}
+
+/** The new admin's user id, found by email in the user list (createCompany returns the company, not the user). */
+export function findUserIdByEmail(users: Array<{ id: string; email?: string | null }>, email: string): string | null {
+  return users.find((u) => same(u.email, email))?.id ?? null;
+}

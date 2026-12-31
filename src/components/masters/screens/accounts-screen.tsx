@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CircleCheck, Contact, FlaskConical, Plus, RotateCcw } from "lucide-react";
+import { Building2, CircleCheck, Contact, FlaskConical, MailPlus, Plus, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { isDirty, useDiscardGuard } from "@/components/masters/discard-guard";
 import { FileUpload } from "@/components/masters/file-upload";
 import { LocationPicker } from "@/components/masters/location-picker";
 import { FilterSelect, FormSection, KpiCards, PageHeader, StatusBadge } from "@/components/masters/page-header";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
@@ -26,20 +27,29 @@ import {
   PAYMENT_MODES,
   type AccountForm,
 } from "@/lib/account-management/forms";
-import { emptyFirstAdmin, validateFirstAdmin, type FirstAdmin } from "@/lib/account-management/first-admin";
+import {
+  emptyFirstAdmin,
+  findUserIdByEmail,
+  validateFirstAdmin,
+  welcomeEmailOutcome,
+  type FirstAdmin,
+} from "@/lib/account-management/first-admin";
 import { MAX_CONTACTS, MAX_LENGTH, validateAccount, validateContact } from "@/lib/account-management/validation";
 import {
   ACCOUNTS,
   CREATE_COMPANY,
+  CREATE_COMPANY_BASIC,
   CREATE_COMPANY_CONTACT,
   DELETE_COMPANY,
   DELETE_COMPANY_CONTACT,
+  RESEND_WELCOME_EMAIL,
   UPDATE_COMPANY,
   UPDATE_COMPANY_CONTACT,
   type AccountsResult,
   type Company,
   type CompanyContact,
 } from "@/lib/graphql/account-management";
+import { isMissingFromApi } from "@/lib/map-settings";
 import { errorLabel, useErrorText, useVmLookups, useVmMutations, useVmQuery } from "@/lib/vehicle-management/use-vm";
 
 /** The contact shown in the list: the primary one, else the first. */
@@ -226,14 +236,14 @@ function AccountSheet({
   contacts: CompanyContact[];
   contactsByCompany: Map<string, CompanyContact[]>;
   others: Company[];
-  users: Array<{ email?: string | null; username?: string | null }>;
+  users: Array<{ id: string; email?: string | null; username?: string | null }>;
   onClose: () => void;
 }) {
   const t = useTranslations("masters.am.accounts");
   const tc = useTranslations("masters.common");
   const tv = useTranslations("validation");
   const lookups = useVmLookups();
-  const { run, refresh, failInto } = useVmMutations();
+  const { run, refresh, fail, failInto } = useVmMutations();
   const isPlatform = lookups.isPlatform;
   // After the first save of a new account, the panel stays open on it so contacts can be added.
   const [companyId, setCompanyId] = useState<string | null>(company?.id ?? null);
@@ -244,6 +254,9 @@ function AccountSheet({
   // A new account (platform staff) is created with its first admin user.
   const withFirstAdmin = isPlatform && !company && !companyId;
   const [admin, setAdmin] = useState<FirstAdmin>(emptyFirstAdmin);
+  // The first admin's email when their welcome email failed (A6); cleared once a resend works.
+  const [welcomeFailed, setWelcomeFailed] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   // The username follows the email until it's typed in by hand.
   const [usernameTouched, setUsernameTouched] = useState(false);
   const guard = useDiscardGuard(isDirty(form, savedForm) || (withFirstAdmin && isDirty(admin, emptyFirstAdmin())), onClose);
@@ -276,11 +289,22 @@ function AccountSheet({
               adminUsername: admin.adminUsername.trim(),
             }
           : {};
-        const res = await run<{ createCompany: { id: string } }>(CREATE_COMPANY, { ...vars, ...firstAdmin, createdBy: lookups.meId });
+        const createVars = { ...vars, ...firstAdmin, createdBy: lookups.meId };
+        type Created = { createCompany: { id: string; welcomeEmailSent?: boolean | null } };
+        // An API without the A6 fields rejects the query before running it, so asking again is safe.
+        const res = await run<Created>(CREATE_COMPANY, createVars).catch((err: unknown) => {
+          if (isMissingFromApi(err)) return run<Created>(CREATE_COMPANY_BASIC, createVars);
+          throw err;
+        });
         setCompanyId(res.createCompany.id);
         toast.success(t("createdNext"));
         // The backend emails the first admin a welcome with a set-password link (A5, valid 7 days).
-        if (withFirstAdmin) toast.success(t("firstAdmin.emailSent", { email: admin.adminEmail.trim() }));
+        // If that fails, the company and admin still exist (A6): say so and offer a resend.
+        if (withFirstAdmin) {
+          const outcome = welcomeEmailOutcome(res.createCompany);
+          if (outcome === "failed") setWelcomeFailed(admin.adminEmail.trim());
+          else if (outcome === "sent") toast.success(t("firstAdmin.emailSent", { email: admin.adminEmail.trim() }));
+        }
       }
       savedRef.current = vars;
       setSavedForm(form);
@@ -333,6 +357,24 @@ function AccountSheet({
     </Field>
   );
 
+  const resendWelcome = async (email: string) => {
+    const userId = findUserIdByEmail(users, email);
+    if (!userId) {
+      toast.error(t("firstAdmin.notFound", { email }));
+      return;
+    }
+    setResending(true);
+    try {
+      await run(RESEND_WELCOME_EMAIL, { userId });
+      setWelcomeFailed(null);
+      toast.success(t("firstAdmin.emailSent", { email }));
+    } catch (err) {
+      fail(err);
+    } finally {
+      setResending(false);
+    }
+  };
+
   const zones = allTimeZones().includes(form.timezone) || !form.timezone ? allTimeZones() : [form.timezone, ...allTimeZones()];
 
   return (
@@ -354,6 +396,18 @@ function AccountSheet({
       }
     >
       <div className="grid gap-5">
+        {welcomeFailed ? (
+          <Alert tone="warning" className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {t("firstAdmin.emailFailed", { email: welcomeFailed })}
+              <span className="block text-muted-foreground">{t("firstAdmin.resendHint")}</span>
+            </span>
+            <Button variant="secondary" size="sm" disabled={resending} onClick={() => void resendWelcome(welcomeFailed)}>
+              <MailPlus />
+              {t("firstAdmin.resend")}
+            </Button>
+          </Alert>
+        ) : null}
         <form
           className="grid gap-5"
           noValidate
