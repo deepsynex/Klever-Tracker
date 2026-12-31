@@ -137,7 +137,11 @@ export function VehicleDeviceTab({ vehicleId }: { vehicleId: string }) {
       if (plan.uninstall && installed) {
         await run(UPDATE_DEVICE, { id: installed.id, vehicleId: null, status: statusAfterUninstall(installed.status) }, { previous: installed });
       }
-      if (plan.install && chosen) await run(UPDATE_DEVICE, { id: chosen.id, vehicleId, ...details }, { previous: chosen });
+      // A device from the platform's shared stock (no company) joins the vehicle's company.
+      if (plan.install && chosen) {
+        const join = chosen.companyId ? {} : { companyId };
+        await run(UPDATE_DEVICE, { id: chosen.id, vehicleId, ...join, ...details }, { previous: chosen });
+      }
       if (plan.keep && installed) await run(UPDATE_DEVICE, { id: installed.id, ...details }, { previous: installed });
       if (plan.create) await run(CREATE_DEVICE, { companyId, vehicleId, imei: normalizeImei(f.imei), ...details });
     } catch (err) {

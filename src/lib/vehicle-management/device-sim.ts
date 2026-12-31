@@ -18,8 +18,8 @@ export function simOfVehicle<T extends SimLink>(sims: T[], vehicleId: string | n
 }
 
 /**
- * SIMs the form may offer: the company's free, usable ones (not in any vehicle; active, not
- * suspended or expired), plus whichever is linked now to the chosen vehicle or to the device's
+ * SIMs the form may offer: free, usable ones (not in any vehicle; active, not suspended or
+ * expired) of the company or of the platform's shared stock (no company), plus whichever is linked now to the chosen vehicle or to the device's
  * saved vehicle (`currentSimId`).
  */
 export function selectableSims<T extends SimLink & { companyId: string | null; status?: string | null }>(
@@ -32,7 +32,8 @@ export function selectableSims<T extends SimLink & { companyId: string | null; s
   return sims.filter(
     (s) =>
       s.id === currentSimId ||
-      (s.companyId === companyId && ((!s.vehicleId && usable(s)) || (vehicleId !== "" && s.vehicleId === vehicleId))),
+      (!s.vehicleId && usable(s) && (s.companyId === companyId || s.companyId === null)) ||
+      (s.companyId === companyId && vehicleId !== "" && s.vehicleId === vehicleId),
   );
 }
 
@@ -82,14 +83,16 @@ export const NO_DEVICE = "";
 export const NEW_DEVICE = "new";
 
 /**
- * Devices the vehicle may take: the company's unassigned devices in stock (not in any vehicle, not
- * faulty or retired), plus the vehicle's own.
+ * Devices the vehicle may take: unassigned devices in stock (not in any vehicle, not faulty or
+ * retired) of the company or of the platform's shared stock (no company), plus the vehicle's own.
  */
 export function selectableDevices<
   T extends { id: string; companyId: string | null; vehicleId: string | null; status?: string | null },
 >(devices: T[], companyId: string, vehicleId: string): T[] {
   return devices.filter(
-    (d) => d.vehicleId === vehicleId || (d.companyId === companyId && !d.vehicleId && (!d.status || d.status === "in_stock")),
+    (d) =>
+      d.vehicleId === vehicleId ||
+      ((d.companyId === companyId || d.companyId === null) && !d.vehicleId && (!d.status || d.status === "in_stock")),
   );
 }
 

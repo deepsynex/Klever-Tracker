@@ -38,6 +38,12 @@ describe("selectableSims", () => {
     const more = [...sims, { id: "s5", companyId: "7", vehicleId: null, status: "suspended" }, { id: "s6", companyId: "7", vehicleId: null, status: "active" }];
     expect(selectableSims(more, "7", "", null).map((s) => s.id)).toEqual(["s2", "s6"]);
   });
+
+  it("also offers free SIMs from the platform's shared stock (no company)", () => {
+    const shared = [...sims, { id: "p1", companyId: null, vehicleId: null }, { id: "p2", companyId: null, vehicleId: "40" }];
+    expect(selectableSims(shared, "7", "", null).map((s) => s.id)).toEqual(["s2", "p1"]);
+    expect(selectableSims(shared, "8", "", null).map((s) => s.id)).toEqual(["s4", "p1"]);
+  });
 });
 
 describe("planSimChanges", () => {
@@ -86,6 +92,16 @@ describe("vehicle device", () => {
   it("offers the vehicle's own device and the company's unassigned ones in stock", () => {
     expect(selectableDevices(devices, "7", "10").map((d) => d.id)).toEqual(["d1", "d2", "d7"]);
     expect(selectableDevices(devices, "8", "30").map((d) => d.id)).toEqual(["d4"]);
+  });
+
+  it("also offers unassigned in-stock devices from the platform's shared stock (no company)", () => {
+    const shared = [
+      ...devices,
+      { id: "p1", companyId: null, vehicleId: null, status: "in_stock" },
+      { id: "p2", companyId: null, vehicleId: "40", status: "installed" },
+      { id: "p3", companyId: null, vehicleId: null, status: "faulty" },
+    ];
+    expect(selectableDevices(shared, "8", "30").map((d) => d.id)).toEqual(["d4", "p1"]);
   });
 
   it("plans keeping, swapping, adding and removing the device", () => {
