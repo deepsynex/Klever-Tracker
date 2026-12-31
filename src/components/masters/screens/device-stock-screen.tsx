@@ -1,19 +1,8 @@
 "use client";
 
-import {
-  Cpu,
-  CreditCard,
-  Download,
-  PackageCheck,
-  Plus,
-  Search,
-  Trash2,
-  TriangleAlert,
-  Upload,
-  Wrench,
-} from "lucide-react";
+import { Cpu, CreditCard, Download, PackageCheck, Plus, Search, TriangleAlert, Upload, Wrench } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PANEL, Pager } from "@/components/masters/data-table";
 import { downloadSheet, readSheetFile } from "@/components/masters/excel";
@@ -37,17 +26,15 @@ import {
 } from "@/lib/graphql/vehicle-management";
 import { cn } from "@/lib/utils";
 import {
-  applyToAll,
+  buildStockRows,
   deviceVariables,
   EMPTY_DEVICE,
   EMPTY_SIM,
-  filledRows,
   MAX_STOCK_ROWS,
   parseStockSheet,
   SHARED_DEVICE_FIELDS,
   SHARED_SIM_FIELDS,
   simVariables,
-  splitPasted,
   stockTemplate,
   validateDeviceRows,
   validateSimRows,
@@ -95,11 +82,12 @@ function DeviceStock() {
   const [adding, setAdding] = useState<StockKind | null>(null);
 
   const devices = useMemo(
-    () => (list.data?.devices.data ?? []).filter((d) => lookups.inScope(d.companyId)),
+    // The platform's shared stock (no company) shows whichever company is chosen.
+    () => (list.data?.devices.data ?? []).filter((d) => !d.companyId || lookups.inScope(d.companyId)),
     [list.data, lookups],
   );
   const sims = useMemo(
-    () => (list.data?.sims.data ?? []).filter((s) => lookups.inScope(s.companyId)),
+    () => (list.data?.sims.data ?? []).filter((s) => !s.companyId || lookups.inScope(s.companyId)),
     [list.data, lookups],
   );
 
@@ -133,7 +121,8 @@ function DeviceStock() {
     setStatus("");
     setPage(0);
   };
-  const canAdd = lookups.canEdit;
+  // No company needed: with none chosen at the top, new devices and SIMs go into the platform's shared stock.
+  const canAdd = lookups.isSuccess;
 
   const kpis =
     kind === "devices"
@@ -192,7 +181,7 @@ function DeviceStock() {
         title={t("title")}
         description={t("description")}
         actions={
-          <Button onClick={() => setAdding(kind)} disabled={!canAdd} title={canAdd ? undefined : t("pickCompany")}>
+          <Button onClick={() => setAdding(kind)} disabled={!canAdd}>
             <Plus aria-hidden />
             {kind === "devices" ? t("addDevices") : t("addSims")}
           </Button>
@@ -224,8 +213,6 @@ function DeviceStock() {
       </div>
 
       <KpiCards loading={list.isPending} items={kpis} />
-
-      {!canAdd && lookups.isSuccess ? <Alert tone="info">{t("pickCompany")}</Alert> : null}
 
       <div className={cn(PANEL, "grid gap-3 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
         <div className="relative">
@@ -315,11 +302,11 @@ function DeviceStock() {
         </div>
       )}
 
-      {adding && lookups.companyId ? (
+      {adding ? (
         <AddStockSheet
           kind={adding}
           companyId={lookups.companyId}
-          companyName={lookups.company?.name ?? ""}
+          companyName={lookups.company?.name ?? null}
           existingDevices={list.data?.devices.data ?? []}
           existingSims={list.data?.sims.data ?? []}
           onClose={() => setAdding(null)}
@@ -395,9 +382,9 @@ function SimItem({ s, vehicle }: { s: SimRecord; vehicle: string | null }) {
 type Draft = DeviceDraft | SimDraft;
 
 /**
- * Add many devices or SIMs to the company's stock: type rows (pasting a list of numbers into the
- * first field fills one row each), and/or load them from an Excel sheet; fill shared fields into
- * every row at once. Saved one by one, so a row the API refuses stays in the form with its error.
+ * Add many devices or SIMs at once: a list of numbers (one per line) with one set of details for
+ * all of them, and/or rows from an Excel sheet (their empty cells take those details). Saved one by
+ * one, so an entry the API refuses stays in the form and its reason is listed.
  */
 function AddStockSheet({
   kind,
@@ -408,8 +395,8 @@ function AddStockSheet({
   onClose,
 }: {
   kind: StockKind;
-  companyId: string;
-  companyName: string;
+  companyId: string | null;
+  companyName: string | null;
   existingDevices: DeviceRecord[];
   existingSims: SimRecord[];
   onClose: () => void;
@@ -440,45 +427,36 @@ function AddStockSheet({
       ];
   const sharedKeys: readonly string[] = isDevices ? SHARED_DEVICE_FIELDS : SHARED_SIM_FIELDS;
 
-  const [rows, setRows] = useState<Draft[]>([{ ...empty }, { ...empty }, { ...empty }]);
+  const [numbers, setNumbers] = useState("");
+  const [fileRows, setFileRows] = useState<Draft[]>([]);
   const [shared, setShared] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<Record<number, Errors>>({});
+  const [issues, setIssues] = useState<string[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const pending = progress !== null;
 
-  const count = filledRows(rows as Array<Record<string, string>>).length;
-  const setCell = (i: number, key: string, value: string) => {
-    setRows((rs) => rs.map((r, j) => (j === i ? ({ ...r, [key]: value } as Draft) : r)));
-    setErrors((e) => {
-      if (!e[i]?.[key]) return e;
-      const rest = { ...e[i] };
-      delete rest[key];
-      return { ...e, [i]: rest };
+  // One device (or SIM) typed in the form; many come from the Excel file.
+  const typed = numbers.trim() ? [numbers.trim()] : [];
+  const typedCount = typed.length;
+  const count = typedCount + fileRows.length;
+  const labelOf = (key: string) => fields.find((f) => f.key === key)?.label.replace(" *", "") ?? key;
+  /** "356…013: IMEI already registered" lines for the problems found, by entry. */
+  const describe = (rows: Draft[], found: Record<number, Errors>) =>
+    Object.entries(found).map(([i, errs]) => {
+      const row = rows[Number(i)] as Record<string, string>;
+      const what = Object.entries(errs)
+        .map(([key, code]) => `${labelOf(key)}: ${errorLabel(tv, code as string)}`)
+        .join("; ");
+      return `${row[mainKey] || `#${Number(i) + 1}`}: ${what}`;
     });
-  };
-  // A list of numbers pasted into a row's first field: one row each, from that row down.
-  const onPasteMain = (i: number, e: ClipboardEvent<HTMLInputElement>) => {
-    const parts = splitPasted(e.clipboardData.getData("text"));
-    if (!parts) return;
-    e.preventDefault();
-    setRows((rs) => {
-      const next = [...rs];
-      parts.forEach((p, k) => {
-        const at = i + k;
-        next[at] = { ...(next[at] ?? empty), [mainKey]: p } as Draft;
-      });
-      return next.slice(0, MAX_STOCK_ROWS);
-    });
-    setErrors({});
-  };
 
   const importFile = async (file: File | undefined) => {
     if (fileRef.current) fileRef.current.value = "";
     if (!file) return;
     setProblem(null);
     setNotice(null);
+    setIssues([]);
     if (file.size > MAX_IMPORT_BYTES) {
       setProblem(t("import.tooBig", { max: MAX_IMPORT_BYTES / (1024 * 1024) }));
       return;
@@ -495,18 +473,16 @@ function AddStockSheet({
       setProblem(t("import.missingColumn", { column: isDevices ? "IMEI" : "ICCID" }));
       return;
     }
-    const kept = filledRows(rows as Array<Record<string, string>>) as Draft[];
-    const merged = [...kept, ...parsed.rows];
-    if (merged.length > MAX_STOCK_ROWS) {
-      setProblem(t("import.tooManyRows", { max: MAX_STOCK_ROWS, count: merged.length }));
-      return;
-    }
     if (!parsed.rows.length && !parsed.lossyRows.length) {
       setProblem(t("import.noRows"));
       return;
     }
-    setRows(merged.length ? merged : [{ ...empty }]);
-    setErrors({});
+    const merged = [...fileRows, ...parsed.rows];
+    if (typedCount + merged.length > MAX_STOCK_ROWS) {
+      setProblem(t("import.tooManyRows", { max: MAX_STOCK_ROWS, count: typedCount + merged.length }));
+      return;
+    }
+    setFileRows(merged);
     setNotice(t("import.loaded", { count: parsed.rows.length }));
     if (parsed.lossyRows.length) {
       setProblem(`${tv("numberAsText")} ${t("import.rows", { rows: parsed.lossyRows.join(", ") })}`);
@@ -516,27 +492,39 @@ function AddStockSheet({
   const save = async () => {
     setProblem(null);
     setNotice(null);
-    const filled = filledRows(rows as Array<Record<string, string>>) as Draft[];
-    if (!filled.length) {
+    setIssues([]);
+    const rows = buildStockRows(
+      mainKey,
+      empty as Record<string, string>,
+      typed,
+      shared,
+      fileRows as Array<Record<string, string>>,
+    ) as Draft[];
+    if (!rows.length) {
       setProblem(t("nothingToAdd"));
       return;
     }
+    if (rows.length > MAX_STOCK_ROWS) {
+      setProblem(t("import.tooManyRows", { max: MAX_STOCK_ROWS, count: rows.length }));
+      return;
+    }
     const found = isDevices
-      ? validateDeviceRows(filled as DeviceDraft[], existingDevices)
-      : validateSimRows(filled as SimDraft[], existingSims);
-    setRows(filled);
-    setErrors(found);
+      ? validateDeviceRows(rows as DeviceDraft[], existingDevices)
+      : validateSimRows(rows as SimDraft[], existingSims);
     if (Object.keys(found).length) {
       setProblem(t("fixRows", { count: Object.keys(found).length }));
+      setIssues(describe(rows, found));
       return;
     }
 
-    const failed: Draft[] = [];
-    const failedErrors: Record<number, Errors> = {};
+    // Entries before `typedCount` came from the list box, the rest from the file: a refused one goes back where it came from.
+    const failedTyped: string[] = [];
+    const failedFile: Draft[] = [];
+    const failedLines: string[] = [];
     let added = 0;
-    setProgress({ done: 0, total: filled.length });
-    // One at a time: the API isn't flooded and a refused row keeps its own error.
-    for (const [i, r] of filled.entries()) {
+    setProgress({ done: 0, total: rows.length });
+    // One at a time: the API isn't flooded and a refused entry keeps its own reason.
+    for (const [i, r] of rows.entries()) {
       try {
         await run(
           isDevices ? CREATE_DEVICE : CREATE_SIM,
@@ -544,23 +532,26 @@ function AddStockSheet({
         );
         added++;
       } catch (err) {
-        failedErrors[failed.length] = { [mainKey]: `server:${errorText(err)}` };
-        failed.push(r);
+        const main = (r as Record<string, string>)[mainKey];
+        failedLines.push(`${main}: ${errorText(err)}`);
+        if (i < typedCount) failedTyped.push(main);
+        else failedFile.push(r);
       }
-      setProgress({ done: i + 1, total: filled.length });
+      setProgress({ done: i + 1, total: rows.length });
     }
     setProgress(null);
     if (added) {
       await refresh();
       toast.success(isDevices ? t("addedDevices", { count: added }) : t("addedSims", { count: added }));
     }
-    if (!failed.length) {
+    if (!failedLines.length) {
       onClose();
       return;
     }
-    setRows(failed);
-    setErrors(failedErrors);
-    setProblem(t("someFailed", { count: failed.length }));
+    setNumbers(failedTyped[0] ?? "");
+    setFileRows(failedFile);
+    setProblem(t("someFailed", { count: failedLines.length }));
+    setIssues(failedLines);
   };
 
   return (
@@ -568,7 +559,15 @@ function AddStockSheet({
       open
       size="xl"
       onOpenChange={(open) => !open && !pending && onClose()}
-      title={isDevices ? t("addDevicesTitle", { company: companyName }) : t("addSimsTitle", { company: companyName })}
+      title={
+        companyName
+          ? isDevices
+            ? t("addDevicesTitle", { company: companyName })
+            : t("addSimsTitle", { company: companyName })
+          : isDevices
+            ? t("addDevicesShared")
+            : t("addSimsShared")
+      }
       description={isDevices ? t("addDevicesHint") : t("addSimsHint")}
       footer={
         <>
@@ -615,7 +614,32 @@ function AddStockSheet({
           </div>
         </FormSection>
 
+        {fileRows.length ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium">{t("fromFile", { count: fileRows.length })}</span>
+            <Button variant="ghost" size="sm" disabled={pending} onClick={() => setFileRows([])}>
+              {t("clearFile")}
+            </Button>
+          </div>
+        ) : null}
+
         <FormSection title={t("shared.title")} description={t("shared.description")} columns={isDevices ? 2 : 1}>
+          <div>
+            <Field id="stock-numbers" label={fields[0].label}>
+              <Input
+                id="stock-numbers"
+                dir="ltr"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                className="font-mono"
+                placeholder={fields[0].placeholder}
+                value={numbers}
+                disabled={pending}
+                onChange={(e) => setNumbers(e.target.value)}
+              />
+            </Field>
+          </div>
           {fields
             .filter((f) => sharedKeys.includes(f.key))
             .map((f) => (
@@ -625,94 +649,26 @@ function AddStockSheet({
                   type={f.type}
                   value={shared[f.key] ?? ""}
                   placeholder={f.placeholder}
-                  onChange={(e) => setShared((s) => ({ ...s, [f.key]: e.target.value }))}
+                  disabled={pending}
+                  onChange={(e) => setShared((v) => ({ ...v, [f.key]: e.target.value }))}
                 />
               </Field>
             ))}
-          <div className={isDevices ? "sm:col-span-2" : undefined}>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!Object.values(shared).some((v) => v.trim())}
-              onClick={() => setRows((rs) => applyToAll(rs as Array<Record<string, string>>, shared) as Draft[])}
-            >
-              {t("shared.apply")}
-            </Button>
-          </div>
         </FormSection>
 
-        {problem ? <Alert tone="error">{problem}</Alert> : null}
+        {problem ? (
+          <Alert tone="error">
+            <p>{problem}</p>
+            {issues.length ? (
+              <ul className="mt-1 list-disc ps-5 text-xs" dir="auto">
+                {issues.map((line, k) => (
+                  <li key={k}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
+          </Alert>
+        ) : null}
         {notice ? <Alert tone="success">{notice}</Alert> : null}
-
-        <section className="grid gap-2" aria-label={t("rowsTitle")}>
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold">{t("rowsTitle")}</h3>
-            <span className="text-xs text-muted-foreground">
-              {t("pasteHint", { field: isDevices ? "IMEI" : "ICCID" })}
-            </span>
-          </div>
-          <ol className="grid gap-2">
-            {rows.map((r, i) => (
-              <li
-                key={i}
-                className={cn(
-                  "grid gap-2 rounded-xl border p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start",
-                  errors[i] ? "border-destructive/40 bg-destructive/5" : "border-border/70",
-                )}
-              >
-                <span className="pt-2 text-xs font-semibold text-muted-foreground tabular-nums">{i + 1}</span>
-                <div className={cn("grid gap-2", isDevices ? "sm:grid-cols-2 lg:grid-cols-5" : "sm:grid-cols-3")}>
-                  {fields.map((f) => {
-                    const id = `row-${i}-${f.key}`;
-                    const err = errors[i]?.[f.key];
-                    return (
-                      <Field key={f.key} id={id} label={f.label} error={err ? errorLabel(tv, err) : undefined}>
-                        <Input
-                          id={id}
-                          type={f.type}
-                          dir={f.mono ? "ltr" : undefined}
-                          inputMode={f.mono ? "numeric" : undefined}
-                          autoComplete="off"
-                          className={f.mono ? "font-mono" : undefined}
-                          value={(r as Record<string, string>)[f.key] ?? ""}
-                          placeholder={f.placeholder}
-                          aria-invalid={err ? true : undefined}
-                          disabled={pending}
-                          onChange={(e) => setCell(i, f.key, e.target.value)}
-                          onPaste={f.key === mainKey ? (e) => onPasteMain(i, e) : undefined}
-                        />
-                      </Field>
-                    );
-                  })}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="sm:mt-6"
-                  aria-label={t("removeRow", { n: i + 1 })}
-                  disabled={pending || rows.length === 1}
-                  onClick={() => {
-                    setRows((rs) => rs.filter((_, j) => j !== i));
-                    setErrors({});
-                  }}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ol>
-          <div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={pending || rows.length >= MAX_STOCK_ROWS}
-              onClick={() => setRows((rs) => [...rs, { ...empty }])}
-            >
-              <Plus aria-hidden />
-              {t("addRow")}
-            </Button>
-          </div>
-        </section>
       </div>
     </Sheet>
   );

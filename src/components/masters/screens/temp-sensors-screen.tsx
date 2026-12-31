@@ -1,28 +1,20 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
-import { ChildRowsEditor, type ChildField } from "@/components/masters/child-rows";
 import { PANEL } from "@/components/masters/data-table";
 import { PageHeader } from "@/components/masters/page-header";
+import { VehicleSensorsTab } from "@/components/masters/vehicle-sensors-tab";
 import { Alert } from "@/components/ui/alert";
-import {
-  CREATE_SENSOR,
-  DELETE_SENSOR,
-  SENSORS,
-  UPDATE_SENSOR,
-  type SensorsResult,
-} from "@/lib/graphql/vehicle-management";
-import { useErrorText, useVmLookups, useVmQuery } from "@/lib/vehicle-management/use-vm";
-import { validateSensorRow } from "@/lib/vehicle-management/validation";
+import { SENSORS, type SensorsResult, type VehicleSensor } from "@/lib/graphql/vehicle-management";
 import { cn } from "@/lib/utils";
-
-const TEMPERATURE_TYPES = new Set(["temperature", "ble_temperature_humidity"]);
+import { useErrorText, useVmLookups, useVmQuery } from "@/lib/vehicle-management/use-vm";
 
 /**
- * 5. Temp Sensor: one block per vehicle with its temperature sensors (name, low/high limit °C).
- * Same VehicleSensor API as the vehicle form, and not capped at three sensors.
+ * Sensors: every vehicle with all the sensors its tracker has (found automatically, official
+ * names) and their newest readings, plus its EYE sensors. The same read-only view as the vehicle's
+ * Sensors tab; a vehicle's sensors load only when it's opened, so the page stays light.
  */
 export function TempSensorsScreen() {
   const t = useTranslations("masters.vm.tempSensors");
@@ -30,30 +22,25 @@ export function TempSensorsScreen() {
   const sensors = useVmQuery<SensorsResult>("sensors", SENSORS);
   const errorText = useErrorText();
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Set<string>>(new Set());
 
-  const byVehicle = useMemo(() => {
-    const map = new Map<string, SensorsResult["vehicleSensors"]["data"]>();
-    for (const s of sensors.data?.vehicleSensors.data ?? []) {
-      if (!TEMPERATURE_TYPES.has(s.sensorType)) continue;
-      map.set(
-        s.vehicleId,
-        [...(map.get(s.vehicleId) ?? []), s].sort((a, b) => a.sortOrder - b.sortOrder),
-      );
-    }
+  // Limits saved on a vehicle earlier still mark a temperature reading as low or high.
+  const savedByVehicle = useMemo(() => {
+    const map = new Map<string, VehicleSensor[]>();
+    for (const s of sensors.data?.vehicleSensors.data ?? []) map.set(s.vehicleId, [...(map.get(s.vehicleId) ?? []), s]);
     return map;
   }, [sensors.data]);
 
-  const vehicles = lookups.vehicles.filter((v) =>
-    `${v.plateNo} ${v.vehicleName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const q = query.trim().toLowerCase();
+  const vehicles = lookups.vehicles.filter((v) => `${v.plateNo} ${v.vehicleName ?? ""}`.toLowerCase().includes(q));
 
-  const fields: ChildField[] = [
-    { key: "label", label: t("name"), type: "text", required: true },
-    { key: "lowLimit", label: t("low"), type: "number" },
-    { key: "highLimit", label: t("high"), type: "number" },
-    { key: "ioIndex", label: t("ioIndex"), type: "int" },
-    { key: "sortOrder", label: t("sortOrder"), type: "int", omitIfEmpty: true },
-  ];
+  const toggle = (id: string, isOpen: boolean) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (isOpen) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   return (
     <div className="grid gap-6">
@@ -74,43 +61,47 @@ export function TempSensorsScreen() {
             className="h-11 w-full rounded-xl border border-border/80 bg-surface ps-10 pe-3 text-sm text-foreground shadow-2xs placeholder:text-muted-foreground/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
           />
         </div>
+        <span className="text-xs text-muted-foreground">{t("openHint")}</span>
       </div>
-      {lookups.isPending || sensors.isPending ? (
+      {lookups.isPending ? (
         <p className="text-[13px] text-muted-foreground">{t("loading")}</p>
       ) : vehicles.length === 0 ? (
-        <p className="rounded-2xl border border-border/70 bg-surface shadow-sm p-6 text-center text-[13px] text-muted-foreground">
+        <p className="rounded-2xl border border-border/70 bg-surface p-6 text-center text-[13px] text-muted-foreground shadow-sm">
           {t("noVehicles")}
         </p>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {vehicles.map((v) => (
-            <section
-              key={v.id}
-              className="grid content-start gap-3 rounded-2xl border border-border/70 bg-surface p-5 shadow-sm"
-              aria-labelledby={`ts-${v.id}`}
-            >
-              <h2 id={`ts-${v.id}`} className="flex items-baseline justify-between gap-2 text-sm font-semibold">
-                <span dir="ltr">{lookups.vehicleLabel(v.id)}</span>
-                <span className="text-xs font-normal text-subtle">
-                  {t("count", { count: byVehicle.get(v.id)?.length ?? 0 })}
-                </span>
-              </h2>
-              <ChildRowsEditor
-                rows={byVehicle.get(v.id) ?? []}
-                fields={fields}
-                newRow={{
-                  label: t("defaultName", { n: (byVehicle.get(v.id)?.length ?? 0) + 1 }),
-                  sortOrder: String((byVehicle.get(v.id)?.length ?? 0) + 1),
-                }}
-                createVariables={{ vehicleId: v.id, sensorType: "temperature" }}
-                ops={{ create: CREATE_SENSOR, update: UPDATE_SENSOR, remove: DELETE_SENSOR }}
-                validate={validateSensorRow}
-                readOnly={!lookups.allow("other", "edit")}
-                addLabel={t("add")}
-                emptyText={t("empty")}
-              />
-            </section>
-          ))}
+        <div className="grid gap-3">
+          {vehicles.map((v) => {
+            const isOpen = open.has(v.id);
+            return (
+              <details
+                key={v.id}
+                open={isOpen}
+                onToggle={(e) => toggle(v.id, e.currentTarget.open)}
+                className="group rounded-2xl border border-border/70 bg-surface shadow-sm [&_summary::-webkit-details-marker]:hidden"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none">
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                    <ChevronDown
+                      className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                      aria-hidden
+                    />
+                    <span className="truncate" dir="ltr">
+                      {v.plateNo}
+                    </span>
+                    {v.vehicleName ? (
+                      <span className="truncate font-normal text-muted-foreground">{v.vehicleName}</span>
+                    ) : null}
+                  </span>
+                </summary>
+                {isOpen ? (
+                  <div className="border-t border-border/50 p-4">
+                    <VehicleSensorsTab vehicleId={v.id} saved={savedByVehicle.get(v.id) ?? []} />
+                  </div>
+                ) : null}
+              </details>
+            );
+          })}
         </div>
       )}
     </div>

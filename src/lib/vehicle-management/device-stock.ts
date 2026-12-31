@@ -62,6 +62,37 @@ export function splitPasted(text: string): string[] | null {
   return parts.length > 1 ? parts : null;
 }
 
+/** Numbers typed or pasted into the list box: one per line (commas, semicolons and tabs also split). */
+export function splitNumbers(text: string): string[] {
+  return text
+    .split(/[\r\n,;\t]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+/**
+ * The rows to add: one per typed number, with the shared details; then the file's rows, each
+ * empty cell filled from the shared details (a value in the file wins).
+ */
+export function buildStockRows<T extends Record<string, string>>(
+  mainKey: string,
+  empty: T,
+  numbers: string[],
+  shared: Partial<T>,
+  fileRows: T[],
+): T[] {
+  const set = Object.fromEntries(
+    Object.entries(shared).filter(([k, v]) => k !== mainKey && typeof v === "string" && v.trim()),
+  ) as Record<string, string>;
+  const typed = numbers.map((n) => n.trim()).filter(Boolean).map((n) => ({ ...empty, ...set, [mainKey]: n }) as T);
+  const fromFile = filledRows(fileRows).map((r) => {
+    const out: Record<string, string> = { ...r };
+    for (const [k, v] of Object.entries(set)) if (!out[k]?.trim()) out[k] = v;
+    return out as T;
+  });
+  return [...typed, ...fromFile];
+}
+
 /** Each device row's problems (keyed by row index), checked against the registered devices and the other rows. */
 export function validateDeviceRows(rows: DeviceDraft[], existing: Array<{ imei: string }>): Record<number, Errors> {
   const taken = new Set(existing.map((d) => normalizeImei(d.imei)));
@@ -103,8 +134,11 @@ export function validateSimRows(rows: SimDraft[], existing: Array<{ iccid: strin
   return out;
 }
 
-/** createDevice variables for a stock device: the company's, in no vehicle, "in stock". */
-export function deviceVariables(r: DeviceDraft, companyId: string): Record<string, unknown> {
+/**
+ * createDevice variables for a stock device: in no vehicle, "in stock". `companyId` null puts it in
+ * the platform's shared stock; it gets the vehicle's company when it's fitted to one.
+ */
+export function deviceVariables(r: DeviceDraft, companyId: string | null): Record<string, unknown> {
   const opt = (v: string) => (v.trim() ? v.trim() : undefined);
   return {
     companyId,
@@ -117,8 +151,8 @@ export function deviceVariables(r: DeviceDraft, companyId: string): Record<strin
   };
 }
 
-/** createSim variables for a stock SIM: the company's, in no vehicle, active. */
-export function simVariables(r: SimDraft, companyId: string): Record<string, unknown> {
+/** createSim variables for a stock SIM: in no vehicle, active; `companyId` null = the platform's shared stock. */
+export function simVariables(r: SimDraft, companyId: string | null): Record<string, unknown> {
   const opt = (v: string) => (v.trim() ? v.trim() : undefined);
   return {
     companyId,

@@ -486,7 +486,7 @@
         "deviceStock": "Device",
         "allocations": "Allocate & return",
         "maintenance": "Maintenance",
-        "tempSensors": "Temp sensors",
+        "tempSensors": "Sensors",
         "groups": "Groups",
         "workingHours": "Working hours",
         "distance": "Vehicle distance",
@@ -501,7 +501,7 @@
         "deviceStock": "Add GPS devices and SIM cards in bulk, then fit them to vehicles.",
         "allocations": "Hand a vehicle to a driver or project, then record its return and charges.",
         "maintenance": "Garage visits with their bill's line items.",
-        "tempSensors": "Temperature sensors per vehicle, with low and high limits.",
+        "tempSensors": "All sensors per vehicle, with their newest readings.",
         "groups": "Groups and sub groups of vehicles, with the person in charge.",
         "workingHours": "Shifts with their days, hours and assigned vehicles.",
         "distance": "A day-wise odometer and distance log per vehicle.",
@@ -947,20 +947,12 @@
         }
       },
       "tempSensors": {
-        "title": "Temp sensors",
-        "description": "Temperature sensors for each vehicle, with the low and high limits that trigger alerts. Add as many as a vehicle has.",
+        "title": "Sensors",
+        "description": "Every vehicle's sensors, found automatically from its tracker, with their newest readings and whether each is working. Open a vehicle to see them.",
         "search": "Search vehicles",
         "loading": "Loading…",
         "noVehicles": "No vehicles yet. Add vehicles under Vehicle details first.",
-        "count": "{count, plural, one {# sensor} other {# sensors}}",
-        "add": "Add sensor",
-        "empty": "No temperature sensors.",
-        "name": "Sensor name",
-        "low": "Low limit (°C)",
-        "high": "High limit (°C)",
-        "ioIndex": "Input no.",
-        "sortOrder": "Order",
-        "defaultName": "Sensor {n}"
+        "openHint": "Open a vehicle to load its sensors."
       },
       "groups": {
         "title": "Groups",
@@ -1327,7 +1319,6 @@
         },
         "addDevices": "Add devices",
         "addSims": "Add SIMs",
-        "pickCompany": "Choose a company at the top to add devices or SIMs to its stock.",
         "kpi": {
           "devices": "Devices",
           "inStock": "In stock, unassigned",
@@ -1364,7 +1355,7 @@
         "provider": "Provider",
         "import": {
           "title": "Import from Excel",
-          "description": "Download the template, fill one row per unit, then choose the file. Its rows are added below so you can check them before saving.",
+          "description": "Download the template, fill one row per unit, then choose the file.",
           "template": "Download template",
           "choose": "Choose .xlsx file",
           "tooBig": "The file is too large. The limit is {max} MB.",
@@ -1372,27 +1363,26 @@
           "missingColumn": "The sheet has no {column} column. Use the template's headers.",
           "tooManyRows": "That makes {count} rows. Add at most {max} at a time.",
           "noRows": "The sheet has no rows to add.",
-          "loaded": "{count, plural, one {# row} other {# rows}} loaded from the file. Check them, then save.",
+          "loaded": "{count, plural, one {# row} other {# rows}} loaded from the file.",
           "rows": "Sheet rows: {rows}."
         },
         "shared": {
-          "title": "Same for all rows",
-          "description": "Fill these once and apply them to every row below. Empty fields are left as they are.",
-          "apply": "Apply to all rows"
+          "title": "Details",
+          "description": "Also filled into file rows where that column is empty."
         },
-        "rowsTitle": "Rows",
-        "pasteHint": "Tip: paste a list of {field}s into a row's first field to fill one row each.",
-        "addRow": "Add row",
-        "removeRow": "Remove row {n}",
-        "rowCount": "{count, plural, =0 {No rows filled} one {# row to add} other {# rows to add}}",
+        "rowCount": "{count, plural, =0 {Nothing to add yet} one {# to add} other {# to add}}",
         "progress": "Adding {done} of {total}…",
         "saveDevices": "{count, plural, =0 {Add devices} one {Add # device} other {Add # devices}}",
         "saveSims": "{count, plural, =0 {Add SIMs} one {Add # SIM} other {Add # SIMs}}",
-        "nothingToAdd": "Fill at least one row first.",
-        "fixRows": "{count, plural, one {# row needs} other {# rows need}} fixing. Check the highlighted fields.",
+        "nothingToAdd": "Enter at least one number or choose a file first.",
+        "fixRows": "{count, plural, one {# entry needs} other {# entries need}} fixing:",
         "addedDevices": "{count, plural, one {# device} other {# devices}} added to stock.",
         "addedSims": "{count, plural, one {# SIM} other {# SIMs}} added to stock.",
-        "someFailed": "{count, plural, one {# row wasn't} other {# rows weren't}} added. The reason is under each one."
+        "someFailed": "{count, plural, one {# entry wasn't} other {# entries weren't}} added:",
+        "addDevicesShared": "Add GPS devices",
+        "addSimsShared": "Add SIM cards",
+        "fromFile": "{count, plural, one {# row from the file} other {# rows from the file}}",
+        "clearFile": "Remove file rows"
       }
     },
     "am": {

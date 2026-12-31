@@ -3,6 +3,7 @@ import en from "../../../messages/en.json";
 import ar from "../../../messages/ar.json";
 import {
   applyToAll,
+  buildStockRows,
   cellText,
   deviceVariables,
   EMPTY_DEVICE,
@@ -10,6 +11,7 @@ import {
   filledRows,
   parseStockSheet,
   simVariables,
+  splitNumbers,
   splitPasted,
   stockTemplate,
   validateDeviceRows,
@@ -129,5 +131,24 @@ describe("device stock", () => {
       expect(en.validation[k]).toBeTruthy();
       expect(ar.validation[k]).toBeTruthy();
     }
+  });
+});
+
+describe("buildStockRows", () => {
+  it("makes one row per listed number with the shared details, then fills the file rows' empty cells", () => {
+    expect(splitNumbers(" 111\n\n222, 333 ")).toEqual(["111", "222", "333"]);
+    const file = [
+      { ...EMPTY_DEVICE, imei: "444", model: "FMB920" },
+      { ...EMPTY_DEVICE, imei: "555" },
+      { ...EMPTY_DEVICE },
+    ];
+    const rows = buildStockRows("imei", EMPTY_DEVICE, ["111", " 222 "], { model: "FMC130", protocol: "", imei: "999" }, file);
+    expect(rows.map((r) => [r.imei, r.model])).toEqual([
+      ["111", "FMC130"],
+      ["222", "FMC130"],
+      ["444", "FMB920"],
+      ["555", "FMC130"],
+    ]);
+    expect(rows[0].protocol).toBe("");
   });
 });
