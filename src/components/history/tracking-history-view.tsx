@@ -33,12 +33,10 @@ import { useDraggablePanel } from "@/components/history/use-draggable-panel";
 import { ApiRequestError, gqlRequest } from "@/lib/graphql/client";
 import {
   GET_VEHICLES,
-  GET_DEVICES,
   GET_ROUTES,
   GET_ROUTE_DETAIL,
   GET_EVENT_TYPES,
   type VehiclesResult,
-  type DevicesResult,
   type RouteItem,
   type RoutesResult,
   type RouteDetailResult,
@@ -70,6 +68,8 @@ import { formatEngineTime } from "@/lib/telemetry/device-readings";
 import { IGNITION_OFF, IGNITION_ON, nearestFixIndex } from "@/lib/history/trip-events";
 import { useEventLabel, useTripEvents } from "@/lib/history/use-trip-events";
 import { cn } from "@/lib/utils";
+import { useVmLookups } from "@/lib/vehicle-management/use-vm";
+import { CompanySelect } from "@/components/masters/company-select";
 
 /** Default window: the last 7 days in the company time zone. */
 const DEFAULT_RANGE_DAYS = 6;
@@ -97,8 +97,17 @@ export function TrackingHistoryView() {
   // Lookup data from API
   const [targets, setTargets] = useState<TrackTarget[]>([]);
   /** null while loading; then whether the company has anything to track. */
-  const [hasTargets, setHasTargets] = useState<boolean | null>(null);
-  const selectedTarget = useMemo(() => targets.find((x) => x.key === selectedKey) ?? null, [targets, selectedKey]);
+  const [targetsLoaded, setTargetsLoaded] = useState<boolean>(false);
+  // Platform accounts pick a company first (CompanySelect); everyone else only has their own.
+  const { vehicleInScope } = useVmLookups();
+  const scopedTargets = useMemo(() => targets.filter((x) => vehicleInScope(x.id)), [targets, vehicleInScope]);
+  /** null while loading; then whether the chosen company has anything to track. */
+  const hasTargets = targetsLoaded ? scopedTargets.length > 0 : null;
+  // A vehicle of another company (after switching company) falls back to the first one of this one.
+  const selectedTarget = useMemo(
+    () => scopedTargets.find((x) => x.key === selectedKey) ?? scopedTargets[0] ?? null,
+    [scopedTargets, selectedKey],
+  );
   const [routes, setRoutes] = useState<RouteItem[]>([]);
   const [routeDetail, setRouteDetail] = useState<RoutePoint[]>([]);
   const [eventTypes, setEventTypes] = useState<EventTypeItem[]>([]);
@@ -110,6 +119,8 @@ export function TrackingHistoryView() {
   // Telemetry Position History
   const [positions, setPositions] = useState<HistoryFix[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  /** Whether Track Vehicle has been clicked for the vehicle and window now chosen. */
+  const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Playback Control & Exact Route Options State
@@ -198,28 +209,25 @@ export function TrackingHistoryView() {
 
     async function loadInitialData() {
       try {
-        const [vehiclesRes, devicesRes, routesRes, eventTypesRes] = await Promise.allSettled([
+        const [vehiclesRes, routesRes, eventTypesRes] = await Promise.allSettled([
           gqlRequest<VehiclesResult>(GET_VEHICLES, { first: 100 }),
-          gqlRequest<DevicesResult>(GET_DEVICES, { first: 100 }),
           gqlRequest<RoutesResult>(GET_ROUTES),
           gqlRequest<EventTypesResult>(GET_EVENT_TYPES),
         ]);
 
         if (cancelled) return;
 
-        if (vehiclesRes.status === "rejected" && devicesRes.status === "rejected") {
+        if (vehiclesRes.status === "rejected") {
           const reason: unknown = vehiclesRes.reason;
           setErrorMsg(te(reason instanceof ApiRequestError ? reason.error.kind : "unknown"));
           return;
         }
 
-        // Only the company's own vehicles and devices: the API returns nothing for anyone else's.
-        const loadedTargets = buildTrackTargets(
-          vehiclesRes.status === "fulfilled" ? (vehiclesRes.value?.vehicles?.data ?? []) : [],
-          devicesRes.status === "fulfilled" ? (devicesRes.value?.devices?.data ?? []) : [],
-        );
+        // Only the company's own vehicles (the API returns nothing for anyone else's). Devices are
+        // not offered on their own: a vehicle's history already comes from its device.
+        const loadedTargets = buildTrackTargets(vehiclesRes.value?.vehicles?.data ?? [], []);
         setTargets(loadedTargets);
-        setHasTargets(loadedTargets.length > 0);
+        setTargetsLoaded(true);
         const defaultTarget = loadedTargets[0] ?? null;
         // Only when nothing is chosen yet: a slow (or, in development, repeated) load must not
         // overwrite a vehicle the user already picked.
@@ -233,7 +241,7 @@ export function TrackingHistoryView() {
           setEventTypes(eventTypesRes.value.eventTypes.data);
         }
 
-        void fetchHistory(defaultTarget, companyDate(DEFAULT_RANGE_DAYS), "00:00", companyDate(0), "23:59");
+        // The track itself loads only when Track Vehicle is clicked.
       } catch (err: unknown) {
         console.error("Failed to load tracking metadata:", err);
       }
@@ -243,7 +251,22 @@ export function TrackingHistoryView() {
     return () => {
       cancelled = true;
     };
-  }, [fetchHistory, te]);
+  }, [te]);
+
+  // A track shows only after Track Vehicle: changing the vehicle or the window clears the one on
+  // the map (and drops any request still loading), so it never shows a track that doesn't match.
+  const clearTrack = () => {
+    latestRequest.current += 1;
+    setIsLoading(false);
+    setIsPlaying(false);
+    setActiveIndex(0);
+    setFocusedLeg(null);
+    setPositions([]);
+    setApiEvents([]);
+    setReadings(null);
+    setErrorMsg(null);
+    setSubmitted(false);
+  };
 
   // Handle Route Dropdown Selection
   const handleRouteChange = (e: ChangeEvent<HTMLSelectElement>) => {
@@ -372,7 +395,7 @@ export function TrackingHistoryView() {
     setFromTime("00:00");
     setToDate(to);
     setToTime("23:59");
-    void fetchHistory(selectedTarget, from, "00:00", to, "23:59");
+    clearTrack();
   };
 
   const dataTab = activeTab === "map" ? null : activeTab;
@@ -544,12 +567,14 @@ export function TrackingHistoryView() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                setSubmitted(true);
                 void fetchHistory(selectedTarget, fromDate, fromTime, toDate, toTime);
               }}
               className="grid gap-3"
             >
               <div className="grid grid-cols-2 gap-3">
-                {/* 1. Vehicle / Device Dropdown */}
+                <CompanySelect id="history-company" className="col-span-2 space-y-1.5" onChange={clearTrack} />
+                {/* 1. Vehicle Dropdown */}
                 <div className="col-span-2 space-y-1.5">
                   <Label htmlFor="vehicle-select" className="flex items-center gap-1.5 text-xs font-medium">
                     <Car className="size-3.5 text-primary" />
@@ -557,12 +582,11 @@ export function TrackingHistoryView() {
                   </Label>
                   <Select
                     id="vehicle-select"
-                    value={selectedKey}
+                    value={selectedTarget?.key ?? ""}
                     disabled={!hasTargets}
                     onChange={(e) => {
                       setSelectedKey(e.target.value);
-                      const next = targets.find((x) => x.key === e.target.value) ?? null;
-                      void fetchHistory(next, fromDate, fromTime, toDate, toTime);
+                      clearTrack();
                     }}
                   >
                     {!hasTargets && (
@@ -570,22 +594,11 @@ export function TrackingHistoryView() {
                         {hasTargets === null ? t("filters.loadingTargets") : t("filters.noTargetsTitle")}
                       </option>
                     )}
-                    {(["vehicle", "device"] as const).map((kind) => {
-                      const group = targets.filter((x) => x.kind === kind);
-                      if (group.length === 0) return null;
-                      return (
-                        <optgroup
-                          key={kind}
-                          label={t(kind === "vehicle" ? "filters.vehiclesGroup" : "filters.devicesGroup")}
-                        >
-                          {group.map((x) => (
-                            <option key={x.key} value={x.key} dir="ltr">
-                              {x.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      );
-                    })}
+                    {scopedTargets.map((x) => (
+                      <option key={x.key} value={x.key} dir="ltr">
+                        {x.label}
+                      </option>
+                    ))}
                   </Select>
                 </div>
 
@@ -599,7 +612,10 @@ export function TrackingHistoryView() {
                     id="from-date"
                     type="date"
                     value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
+                    onChange={(e) => {
+                      setFromDate(e.target.value);
+                      clearTrack();
+                    }}
                     required
                   />
                 </div>
@@ -614,7 +630,10 @@ export function TrackingHistoryView() {
                     id="from-time"
                     type="time"
                     value={fromTime}
-                    onChange={(e) => setFromTime(e.target.value)}
+                    onChange={(e) => {
+                      setFromTime(e.target.value);
+                      clearTrack();
+                    }}
                     required
                   />
                 </div>
@@ -625,7 +644,10 @@ export function TrackingHistoryView() {
                     <Calendar className="size-3.5 text-subtle" />
                     {t("filters.toDate")}
                   </Label>
-                  <Input id="to-date" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} required />
+                  <Input id="to-date" type="date" value={toDate} onChange={(e) => {
+                    setToDate(e.target.value);
+                    clearTrack();
+                  }} required />
                 </div>
 
                 {/* 5. To Time */}
@@ -634,7 +656,10 @@ export function TrackingHistoryView() {
                     <Clock className="size-3.5 text-subtle" />
                     {t("filters.toTime")}
                   </Label>
-                  <Input id="to-time" type="time" value={toTime} onChange={(e) => setToTime(e.target.value)} required />
+                  <Input id="to-time" type="time" value={toTime} onChange={(e) => {
+                    setToTime(e.target.value);
+                    clearTrack();
+                  }} required />
                 </div>
               </div>
 
@@ -681,6 +706,7 @@ export function TrackingHistoryView() {
                 <Button type="submit" disabled={isLoading || !selectedTarget} className="w-full">
                   {isLoading ? t("filters.loading") : t("filters.submit")}
                 </Button>
+                {!submitted ? <p className="mt-2 text-xs text-muted-foreground">{t("filters.trackHint")}</p> : null}
               </div>
 
               {/* Planned Route Adherence notification */}

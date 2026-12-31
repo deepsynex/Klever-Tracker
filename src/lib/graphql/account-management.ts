@@ -171,19 +171,23 @@ const COMPANY_PASS = `
 `;
 
 /**
- * Platform staff can create the company's first admin user with it (A2): `adminName`, `adminEmail`,
- * `adminUsername`, `adminPassword`. The web sends a random password and then emails the user a link
- * to set their own (see first-admin.ts).
+ * createCompany selecting `fields`. Platform staff can create the company's first admin user with it
+ * (A2): `adminName`, `adminEmail`, `adminUsername`. The backend emails that user a welcome with a link
+ * to set their own password (A5); the company and admin are created even if that email fails (A6).
  */
-export const CREATE_COMPANY = /* GraphQL */ `
+const createCompany = (fields: string) => /* GraphQL */ `
   mutation CreateCompany($name: String!, $city: String!, $state: String!, $country: String!, $createdBy: ID,
     $adminName: String, $adminEmail: String, $adminUsername: String, $adminPassword: String, ${COMPANY_ARGS}) {
     createCompany(name: $name, city: $city, state: $state, country: $country, createdBy: $createdBy,
       adminName: $adminName, adminEmail: $adminEmail, adminUsername: $adminUsername, adminPassword: $adminPassword, ${COMPANY_PASS}) {
-      id
+      ${fields}
     }
   }
 `;
+/** A6: also says whether the first admin's welcome email went out (only on this response). */
+export const CREATE_COMPANY = createCompany("id welcomeEmailSent welcomeEmailError");
+/** For an API without the A6 fields. */
+export const CREATE_COMPANY_BASIC = createCompany("id");
 export const UPDATE_COMPANY = /* GraphQL */ `
   mutation UpdateCompany($id: ID!, $name: String, $city: String, $state: String, $country: String, ${COMPANY_ARGS}) {
     updateCompany(id: $id, name: $name, city: $city, state: $state, country: $country, ${COMPANY_PASS}) {

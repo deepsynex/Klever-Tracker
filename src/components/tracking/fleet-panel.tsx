@@ -8,6 +8,7 @@ import type { LiveStatus } from "@/lib/live/status";
 import type { DeviceReadings } from "@/lib/telemetry/device-readings";
 import { parseApiDateTime } from "@/lib/vehicle-management/helpers";
 import { useVmLookups } from "@/lib/vehicle-management/use-vm";
+import { CompanySelect } from "@/components/masters/company-select";
 import { cn } from "@/lib/utils";
 
 /**
@@ -139,6 +140,9 @@ export function FleetPanel({
           <X className="size-4" />
         </button>
       </div>
+
+      {/* Platform accounts: whose vehicles the map and this list show. */}
+      <CompanySelect id="live-company" className="space-y-1.5 pt-3" />
 
       {/* Search */}
       <div className="relative py-3">

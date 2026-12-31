@@ -10,6 +10,7 @@ import { TopNav } from "@/components/shell/top-nav";
 import { UserMenu, UserMenuSkeleton } from "@/components/shell/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Link } from "@/i18n/navigation";
+import { CompanyScopeProvider } from "@/lib/vehicle-management/company-scope";
 
 export default function AppLayout({ children }: LayoutProps<"/[locale]">) {
   return (
@@ -40,7 +41,10 @@ export default function AppLayout({ children }: LayoutProps<"/[locale]">) {
       <PushHeal />
       <main id="main" className="flex-1 px-4 py-6 sm:px-6 print:p-0">
         <TimeZoneSync>
-          <RouteGuard>{children}</RouteGuard>
+          {/* One company choice for the whole app: a platform account's pick follows it to every page. */}
+          <CompanyScopeProvider>
+            <RouteGuard>{children}</RouteGuard>
+          </CompanyScopeProvider>
         </TimeZoneSync>
       </main>
     </div>

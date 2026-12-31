@@ -34,6 +34,8 @@ import { parseHeatmapQuery } from "@/lib/heatmap/request";
 import { buildTrackTargets, companyDate, companyTimeToUtcIso } from "@/lib/history/selection";
 import { useMapConfig } from "@/lib/map-settings";
 import { cn } from "@/lib/utils";
+import { useVmLookups } from "@/lib/vehicle-management/use-vm";
+import { CompanySelect } from "@/components/masters/company-select";
 import type { VehicleMapMarker } from "./heatmap-map";
 import { HeatmapToolbar, type ToolbarState } from "./heatmap-toolbar";
 
@@ -163,7 +165,12 @@ export function HeatmapView({ today }: { today: string }) {
       );
     },
   });
-  const targets = useMemo(() => targetsQuery.data ?? [], [targetsQuery.data]);
+  // Platform accounts pick a company first (CompanySelect); everyone else only has their own.
+  const { vehicleInScope } = useVmLookups();
+  const targets = useMemo(
+    () => (targetsQuery.data ?? []).filter((x) => vehicleInScope(x.kind === "vehicle" ? x.id : x.vehicleId)),
+    [targetsQuery.data, vehicleInScope],
+  );
 
   // Each vehicle's latest position, for its marker (not limited to the chosen period)
   const positionsQuery = useQuery({
@@ -358,18 +365,19 @@ export function HeatmapView({ today }: { today: string }) {
       )}
 
       {/* 2. Floating Filter Card (Top-Left) */}
+      {/* Filters sit on the right, below the toolbar and clear of the map's zoom buttons. */}
       {filterCollapsed ? (
         <button
           type="button"
           onClick={() => setFilterCollapsed(false)}
-          className="absolute start-4 top-4 z-10 flex items-center gap-2 rounded-2xl border border-border/70 bg-surface/95 backdrop-blur-md px-3.5 py-2.5 shadow-lg font-bold text-xs text-foreground hover:bg-surface-2 transition-all cursor-pointer"
+          className="absolute end-16 top-20 z-10 flex items-center gap-2 rounded-2xl border border-border/70 bg-surface/95 backdrop-blur-md px-3.5 py-2.5 shadow-lg font-bold text-xs text-foreground hover:bg-surface-2 transition-all cursor-pointer"
         >
           <Flame className="size-4 text-emerald-700" />
           <span>Filters</span>
           <Plus className="size-3.5 text-muted-foreground ms-1" />
         </button>
       ) : (
-        <div className="absolute start-4 top-4 z-10 w-[320px] sm:w-[350px] max-h-[calc(100%-2rem)] flex flex-col rounded-2xl border border-border/70 bg-surface/95 backdrop-blur-md p-4 shadow-xl text-foreground overflow-y-auto">
+        <div className="absolute end-16 top-20 z-10 w-[320px] sm:w-[350px] max-h-[calc(100%-6rem)] flex flex-col rounded-2xl border border-border/70 bg-surface/95 backdrop-blur-md p-4 shadow-xl text-foreground overflow-y-auto">
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-border/50">
             <div className="flex items-center gap-2">
@@ -387,6 +395,7 @@ export function HeatmapView({ today }: { today: string }) {
           </div>
 
           <form onSubmit={onShow} className="flex flex-col gap-3 pt-3" noValidate>
+            <CompanySelect id="heatmap-company" onChange={() => setSelected([])} />
             {/* Vehicles Picker */}
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1.5">Vehicles</label>

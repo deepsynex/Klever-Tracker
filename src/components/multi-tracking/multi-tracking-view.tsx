@@ -32,6 +32,8 @@ import {
 } from "@/lib/multi-tracking/core";
 import { useMapConfig } from "@/lib/map-settings";
 import { cn } from "@/lib/utils";
+import { useVmLookups } from "@/lib/vehicle-management/use-vm";
+import { CompanySelect } from "@/components/masters/company-select";
 import { Age } from "./age";
 import { useMultiTrackFeed, type FeedPhase } from "./feed";
 import { FloatingWindow } from "./floating-window";
@@ -158,15 +160,19 @@ function Workspace({ userKey, apiKey, osm }: { userKey: string; apiKey: string; 
     return all;
   }, [listed, byId.data]);
 
+  // Platform accounts pick a company first (CompanySelect); everyone else only has their own.
+  const { vehicleInScope, companyId: scopeCompanyId } = useVmLookups();
   const rows: ListRow[] = useMemo(
     () =>
-      [...listed.values()].map((v) => {
+      [...listed.values()]
+        .filter((v) => vehicleInScope(v.id))
+        .map((v) => {
         const latest = tracks.get(v.id)?.latest;
         return { ...v, liveStatus: latest?.status ?? v.status, liveTime: latest?.time ?? v.lastPosition?.time ?? null };
       }),
     // `version`: tracks are mutated in place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [listed, tracks, version],
+    [listed, tracks, version, vehicleInScope],
   );
   const lastPageInfo = list.data?.pages.at(-1);
 
@@ -194,10 +200,12 @@ function Workspace({ userKey, apiKey, osm }: { userKey: string; apiKey: string; 
 
   return (
     <div className="grid gap-3 lg:h-full lg:grid-cols-[320px_minmax(0,1fr)]">
-      <div className="flex max-h-[45dvh] min-h-[260px] flex-col lg:max-h-none lg:min-h-0">
+      <div className="flex max-h-[45dvh] min-h-[260px] flex-col gap-2 lg:max-h-none lg:min-h-0">
+        <CompanySelect id="multi-company" onChange={() => controller.clearAll()} />
         <VehicleList
           rows={rows}
-          total={lastPageInfo?.total ?? rows.length}
+          // The API's total counts every company's vehicles; with one company chosen, count the list.
+          total={scopeCompanyId ? rows.length : (lastPageInfo?.total ?? rows.length)}
           search={search}
           onSearch={setSearch}
           loading={list.isLoading}
