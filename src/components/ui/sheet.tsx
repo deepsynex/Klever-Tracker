@@ -7,8 +7,37 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
+ * Ref for the sheet's panel and overlay that plays the closing animation. Most callers close a
+ * sheet by unmounting the whole form, so React removes the elements at once. Here the removed
+ * element is put back, inert, just until its `data-state=closed` animation ends. It is out of
+ * React's hands by then, so its content stays exactly as it was when the sheet closed.
+ */
+function animateOnRemove(node: HTMLElement | null) {
+  if (!node) return;
+  return () => {
+    const body = node.querySelector<HTMLElement>("[data-sheet-body]");
+    const scrollTop = body?.scrollTop ?? 0;
+    const { transform, opacity } = getComputedStyle(node);
+    // After React's commit, but before the browser paints.
+    queueMicrotask(() => {
+      if (node.isConnected) return; // the ref was only re-attached (Strict Mode, hidden route)
+      node.inert = true;
+      // Closed while still opening: leave from where it had got to, not from fully open.
+      node.style.transform = transform;
+      node.style.opacity = opacity;
+      node.dataset.state = "closed";
+      document.body.append(node);
+      if (body) body.scrollTop = scrollTop;
+      // Empty with reduced motion, which removes the element straight away.
+      void Promise.allSettled(node.getAnimations().map((animation) => animation.finished)).then(() => node.remove());
+    });
+  };
+}
+
+/**
  * Side panel over the page, for create/edit forms. Slides in from the inline end (right in
- * English, left in Arabic). Built on Radix Dialog: focus is trapped and Esc closes it.
+ * English, left in Arabic) and back out on close, whether the caller sets `open` to false or
+ * unmounts it. Built on Radix Dialog: focus is trapped and Esc closes it.
  */
 export function Sheet({
   open,
@@ -31,13 +60,21 @@ export function Sheet({
   const t = useTranslations("masters.common");
   const width = { md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl", full: "border-s-0" }[size];
 
+  // Unmount in the same commit, so the closing panel never shows the caller's reset title or form.
+  if (!open) return null;
+
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <DialogPrimitive.Root open onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" />
+        <DialogPrimitive.Overlay
+          ref={animateOnRemove}
+          className="fixed inset-0 z-40 bg-black/40 data-[state=closed]:animate-overlay-out data-[state=open]:animate-overlay-in"
+        />
         <DialogPrimitive.Content
+          ref={animateOnRemove}
           className={cn(
             "fixed inset-y-0 end-0 z-50 flex w-full flex-col border-s border-border bg-surface shadow-panel focus:outline-none",
+            "data-[state=closed]:animate-sheet-out data-[state=open]:animate-sheet-in ltr:[--sheet-offset:100%] rtl:[--sheet-offset:-100%]",
             width,
           )}
         >
@@ -57,7 +94,9 @@ export function Sheet({
               <X className="size-4" />
             </DialogPrimitive.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+          <div data-sheet-body className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            {children}
+          </div>
           {footer ? (
             <div className="flex items-center justify-end gap-2 border-t border-border bg-surface px-5 py-3">
               {footer}
