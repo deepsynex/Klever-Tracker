@@ -150,7 +150,33 @@
   --animate-float: float 6s ease-in-out infinite;
   --animate-route: route-flow 2.4s linear infinite;
   --animate-ping-soft: ping-soft 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  /* Side panels (ui/sheet.tsx). The closing ones hold their last frame until the panel is removed. */
+  /* The soft start also hides the frames the browser drops while a big form is mounting. */
+  --animate-sheet-in: sheet-in 520ms cubic-bezier(0.4, 0, 0.1, 1);
+  --animate-sheet-out: sheet-out 400ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  --animate-overlay-in: overlay-in 520ms ease-in-out;
+  --animate-overlay-out: overlay-out 400ms ease-in-out forwards;
 
+  @keyframes sheet-in {
+    from {
+      transform: translateX(var(--sheet-offset));
+    }
+  }
+  @keyframes sheet-out {
+    to {
+      transform: translateX(var(--sheet-offset));
+    }
+  }
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes overlay-out {
+    to {
+      opacity: 0;
+    }
+  }
   @keyframes float {
     0%,
     100% {
